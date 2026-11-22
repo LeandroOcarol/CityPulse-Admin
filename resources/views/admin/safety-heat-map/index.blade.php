@@ -1,4 +1,3 @@
-
 @extends('admin.layouts.app')
 
 @section('title', 'CityPulse | Safety Heat Map')
@@ -484,8 +483,10 @@
             </div>
 
             <div class="safety-muted">
-                Colors show relative historical incident
-                counts, not predictive risk classifications.
+                Blended colors show relative historical incident
+                density, not predictive risk classifications.
+                At street-level zoom, separate hotspots may remain visible
+                because locations are grouped into approximately 1 km cells. The map is limited to zoom level 14 because it is intended for city- and district-level analysis.
             </div>
         </div>
 
@@ -592,72 +593,52 @@
 @endsection
 
 @push('scripts')
+{{-- deck.gl provides a supported Google Maps heatmap replacement. --}}
+<script src="https://unpkg.com/deck.gl@8.9.22/dist.min.js"></script>
+<script src="https://unpkg.com/@deck.gl/google-maps@8.9.22/dist.min.js"></script>
 <script>
     const crimeHotspots = @json($hotspots);
-
-    const highestIncidentCount =
-        @json($maximumIncidentCount);
-
-    const coverageBounds = @json($coverageBounds);
-
-    const CEBU_CENTER = {
-        lat: 10.3157,
-        lng: 123.8854
-    };
-
+    const highestIncidentCount = @json($maximumIncidentCount);
+    const CEBU_CENTER = { lat: 10.3157, lng: 123.8854 };
     const DEFAULT_ZOOM = 12;
-
+    const MAX_HEATMAP_ZOOM = 14;
     let safetyMapInstance = null;
+    let safetyHeatOverlay = null;
 
     function makeSafetyPopup(title, lines) {
         const container = document.createElement('div');
         container.className = 'safety-map-popup';
-
         const heading = document.createElement('strong');
         heading.textContent = title;
         container.appendChild(heading);
-
         lines.forEach(function (line) {
             const span = document.createElement('span');
             span.textContent = line;
             container.appendChild(span);
         });
-
         return container;
-    }
-
-    function getSafetyColor(count) {
-        const ratio = highestIncidentCount > 0
-            ? count / highestIncidentCount
-            : 0;
-
-        if (ratio >= 0.75) return '#DC5144';
-        if (ratio >= 0.40) return '#F2B744';
-
-        return '#4CAF70';
     }
 
     window.resetSafetyMapView = function () {
         if (!safetyMapInstance) return;
-
         safetyMapInstance.setCenter(CEBU_CENTER);
         safetyMapInstance.setZoom(DEFAULT_ZOOM);
     };
 
     window.initSafetyHeatMap = async function () {
-        const element = document.getElementById(
-            'safetyHeatMap'
-        );
-
+        const element = document.getElementById('safetyHeatMap');
         if (!element) return;
 
         try {
-            const { Map, Circle, InfoWindow } =
-                await google.maps.importLibrary('maps');
+            if (!window.deck || !deck.GoogleMapsOverlay || !deck.HeatmapLayer) {
+                throw new Error('deck.gl heatmap libraries did not load');
+            }
 
+            const { Map, InfoWindow, Circle } = await google.maps.importLibrary('maps');
             const map = new Map(element, {
                 center: CEBU_CENTER,
                 zoom: DEFAULT_ZOOM,
+                maxZoom: MAX_HEATMAP_ZOOM,
                 mapId: 'DEMO_MAP_ID',
                 mapTypeControl: false,
                 streetViewControl: false,
@@ -665,172 +646,113 @@
                 zoomControl: true,
                 gestureHandling: 'greedy'
             });
-
             safetyMapInstance = map;
-
             const infoWindow = new InfoWindow();
 
-            /*
-            |--------------------------------------------------------------------------
-            | HISTORICAL CRIME OVERLAYS
-            |--------------------------------------------------------------------------
-            |
-            | Overlay center points are aggregated
-            | geographic cells, not exact incident points.
-            |
-            */
-
-            crimeHotspots.forEach(function (hotspot, index) {
-                if (
-                    hotspot.latitude === null ||
-                    hotspot.longitude === null
-                ) {
-                    return;
-                }
-
-                const latitude = Number(hotspot.latitude);
-                const longitude = Number(hotspot.longitude);
-                const count = Number(hotspot.incident_count);
-
-                if (
-                    !Number.isFinite(latitude) ||
-                    !Number.isFinite(longitude) ||
-                    !Number.isFinite(count) ||
-                    count <= 0
-                ) {
-                    return;
-                }
-
-                const center = {
-                    lat: latitude,
-                    lng: longitude
-                };
-
-                const ratio = highestIncidentCount > 0
-                    ? count / highestIncidentCount
-                    : 0;
-
-                const color = getSafetyColor(count);
-
-                [
-                    {
-                        radius: 1050,
-                        opacity: 0.035 + ratio * 0.055
-                    },
-                    {
-                        radius: 730,
-                        opacity: 0.055 + ratio * 0.085
-                    },
-                    {
-                        radius: 420,
-                        opacity: 0.08 + ratio * 0.14
-                    }
-                ].forEach(function (layer) {
-                    new Circle({
-                        map: map,
-                        center: center,
-                        radius: layer.radius,
-                        strokeOpacity: 0,
-                        fillColor: color,
-                        fillOpacity: layer.opacity,
-                        clickable: false,
-                        zIndex: 1
-                    });
-                });
-
-                const clickableArea = new Circle({
-                    map: map,
-                    center: center,
-                    radius: 420,
-                    strokeColor: color,
-                    strokeOpacity: 0.35,
-                    strokeWeight: 1,
-                    fillColor: color,
-                    fillOpacity: 0.025,
-                    clickable: true,
-                    zIndex: 2
-                });
-
-                clickableArea.addListener(
-                    'click',
-                    function (event) {
-                        infoWindow.setContent(
-                            makeSafetyPopup(
-                                'Crime Concentration Area ' +
-                                    (index + 1),
-                                [
-                                    'Recorded incidents: ' +
-                                        count.toLocaleString(),
-
-                                    'Source records: ' +
-                                        Number(
-                                            hotspot.record_count
-                                        ).toLocaleString(),
-
-                                    'High-severity incidents: ' +
-                                        Number(
-                                            hotspot.high_severity_count
-                                        ).toLocaleString(),
-
-                                    'Historical data only'
-                                ]
-                            )
-                        );
-
-                        infoWindow.setPosition(
-                            event.latLng || center
-                        );
-
-                        infoWindow.open({
-                            map: map,
-                            shouldFocus: false
-                        });
-                    }
-                );
+            const validHotspots = crimeHotspots.filter(function (hotspot) {
+                return hotspot !== null &&
+                    Number.isFinite(Number(hotspot.latitude)) &&
+                    Number.isFinite(Number(hotspot.longitude)) &&
+                    Number.isFinite(Number(hotspot.incident_count)) &&
+                    Number(hotspot.incident_count) > 0;
             });
 
-            /*
-            |--------------------------------------------------------------------------
-            | INITIAL CAMERA
-            |--------------------------------------------------------------------------
-            |
-            | Always start in Cebu City.
-            | Do not fit the map to every crime hotspot.
-            |
-            */
+            // Use a modestly wider on-screen radius as users zoom in.
+            // The underlying ~1 km aggregation and incident counts do not change.
+            // Separate cells may still appear as distinct hotspots at street zoom;
+            // deliberately avoid exaggerating their geographic footprint.
+            function heatRadiusForZoom(zoom) {
+                const level = Number.isFinite(Number(zoom))
+                    ? Number(zoom)
+                    : DEFAULT_ZOOM;
+                return Math.round(Math.max(36, Math.min(90, 44 + (level - 12) * 7)));
+            }
 
-            map.setCenter(CEBU_CENTER);
-            map.setZoom(DEFAULT_ZOOM);
+            function makeHeatLayer(zoom) {
+                return new deck.HeatmapLayer({
+                    id: 'citypulse-historical-crime-density',
+                    data: validHotspots,
+                    getPosition: d => [Number(d.longitude), Number(d.latitude)],
+                    getWeight: d => Number(d.incident_count),
+                    aggregation: 'SUM',
+                    radiusPixels: heatRadiusForZoom(zoom),
+                    intensity: 1,
+                    threshold: 0.05,
+                    opacity: 0.8,
+                    colorRange: [
+                        [55, 157, 91, 110],
+                        [94, 192, 103, 155],
+                        [231, 216, 73, 185],
+                        [246, 175, 61, 210],
+                        [230, 101, 60, 230],
+                        [189, 42, 48, 245]
+                    ]
+                });
+            }
 
+            safetyHeatOverlay = new deck.GoogleMapsOverlay({
+                layers: [makeHeatLayer(map.getZoom())]
+            });
+            safetyHeatOverlay.setMap(map);
+
+            // Refresh only the heatmap layer when the Google Map zoom changes.
+            // The invisible click targets, summaries and data remain unchanged.
+            let lastRadius = heatRadiusForZoom(map.getZoom());
+            map.addListener('zoom_changed', function () {
+                const nextRadius = heatRadiusForZoom(map.getZoom());
+                if (nextRadius === lastRadius || !safetyHeatOverlay) return;
+                lastRadius = nextRadius;
+                safetyHeatOverlay.setProps({
+                    layers: [makeHeatLayer(map.getZoom())]
+                });
+            });
+
+            // Invisible click targets preserve the incident detail popups.
+            // They are intentionally NOT visible circular heatmap marks.
+            validHotspots.forEach(function (hotspot, index) {
+                const center = {
+                    lat: Number(hotspot.latitude),
+                    lng: Number(hotspot.longitude)
+                };
+                const hitTarget = new Circle({
+                    map: map,
+                    center: center,
+                    radius: 350,
+                    strokeOpacity: 0,
+                    fillOpacity: 0,
+                    clickable: true,
+                    zIndex: 3
+                });
+                hitTarget.addListener('click', function (event) {
+                    infoWindow.setContent(makeSafetyPopup(
+                        'Crime Concentration Area ' + (index + 1),
+                        [
+                            'Recorded incidents: ' + Number(hotspot.incident_count).toLocaleString(),
+                            'Source records: ' + Number(hotspot.record_count).toLocaleString(),
+                            'High-severity incidents: ' + Number(hotspot.high_severity_count).toLocaleString(),
+                            'Historical data only'
+                        ]
+                    ));
+                    infoWindow.setPosition(event.latLng || center);
+                    infoWindow.open({ map: map, shouldFocus: false });
+                });
+            });
         } catch (error) {
-            console.error(
-                'CityPulse Safety Heat Map:',
-                error
-            );
-
+            console.error('CityPulse Safety Heat Map:', error);
             window.safetyHeatMapError();
         }
     };
 
     window.safetyHeatMapError = function () {
-        const element = document.getElementById(
-            'safetyHeatMap'
-        );
-
+        const element = document.getElementById('safetyHeatMap');
         if (!element) return;
-
         element.innerHTML = '';
-
         const container = document.createElement('div');
         container.className = 'safety-map-error';
-
         const heading = document.createElement('strong');
-        heading.textContent = 'Google Maps could not be loaded.';
-
+        heading.textContent = 'Safety heatmap could not be loaded.';
         const message = document.createElement('span');
-        message.textContent =
-            'Check your Google Maps API key and connection.';
-
+        message.textContent = 'Check your connection, Google Maps key, and browser console.';
         container.appendChild(heading);
         container.appendChild(message);
         element.appendChild(container);
@@ -845,12 +767,9 @@
     ></script>
 @else
     <script>
-        document.addEventListener(
-            'DOMContentLoaded',
-            function () {
-                window.safetyHeatMapError();
-            }
-        );
+        document.addEventListener('DOMContentLoaded', function () {
+            window.safetyHeatMapError();
+        });
     </script>
 @endif
 @endpush

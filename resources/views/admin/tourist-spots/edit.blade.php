@@ -4,520 +4,458 @@
 @section('body-class', 'tourist-spot-edit-page')
 
 @push('styles')
-    <link rel="stylesheet" href="/css/pages/tourist-spot-create.css">
+<link rel="stylesheet" href="{{ asset('css/pages/tourist-spot-create.css') }}">
 @endpush
 
 @section('content')
 
-    <div class="spot-create-header">
+<div class="spot-create-header">
 
-        <div class="spot-create-heading">
+    <div class="spot-create-heading">
 
-            <a
-                href="{{ route('admin.tourist-spots.show', $spot->tourist_id) }}"
-                class="spot-create-back"
-            >
-                Back to Tourist Spot
-            </a>
+        <a
+            href="{{ route('admin.tourist-spots.show', $spot->tourist_id) }}"
+            class="spot-create-back"
+        >
+            Back to Tourist Spot
+        </a>
 
-            <h1>
-                Edit Tourist Spot
-            </h1>
-
-        </div>
-
-
-        <div class="spot-create-header-actions">
-
-            <a
-                href="{{ route('admin.tourist-spots.show', $spot->tourist_id) }}"
-                class="spot-create-cancel-button"
-            >
-                Cancel
-            </a>
-
-            <button
-                type="submit"
-                form="tourist-spot-edit-form"
-                class="spot-create-save-button"
-            >
-                Save Changes
-            </button>
-
-        </div>
+        <h1>Edit Tourist Spot</h1>
 
     </div>
 
+    <div class="spot-create-header-actions">
 
-    @if($errors->any())
+        <a
+            href="{{ route('admin.tourist-spots.show', $spot->tourist_id) }}"
+            class="spot-create-cancel-button"
+        >
+            Cancel
+        </a>
 
-        <div class="spot-form-errors">
+        <button
+            type="submit"
+            form="tourist-spot-edit-form"
+            class="spot-create-save-button"
+        >
+            Save Changes
+        </button>
 
-            <strong>
-                Check the highlighted fields.
-            </strong>
+    </div>
 
-            <ul>
+</div>
 
-                @foreach($errors->all() as $error)
+@if($errors->any())
 
-                    <li>
-                        {{ $error }}
-                    </li>
+    <div class="spot-form-errors">
 
-                @endforeach
+        <strong>Check the highlighted fields.</strong>
 
-            </ul>
+        <ul>
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+
+    </div>
+
+@endif
+
+<form
+    id="tourist-spot-edit-form"
+    method="POST"
+    action="{{ route('admin.tourist-spots.update', $spot->tourist_id) }}"
+    class="spot-create-form"
+    enctype="multipart/form-data"
+>
+
+    @csrf
+    @method('PUT')
+
+    {{-- =========================================
+         INFORMATION
+    ========================================= --}}
+
+    <section class="spot-form-card">
+
+        <div class="spot-form-card-header">
+            <h2>Information</h2>
+        </div>
+
+        <div class="spot-form-card-body">
+
+            <div class="spot-form-grid">
+
+                <div class="spot-form-group">
+
+                    <label for="name">
+                        Spot Name
+                    </label>
+
+                    <input
+                        id="name"
+                        type="text"
+                        name="name"
+                        value="{{ old('name', $spot->name) }}"
+                        maxlength="255"
+                        required
+                    >
+
+                </div>
+
+                <div class="spot-form-group">
+
+                    <label for="category">
+                        Category
+                    </label>
+
+                    <input
+                        id="category"
+                        type="text"
+                        name="category"
+                        value="{{ old('category', $spot->category) }}"
+                        list="category-list"
+                        maxlength="255"
+                        required
+                    >
+
+                    <datalist id="category-list">
+
+                        @foreach($categories as $categoryOption)
+                            <option value="{{ $categoryOption }}"></option>
+                        @endforeach
+
+                    </datalist>
+
+                </div>
+
+            </div>
+
+            <div class="spot-form-group">
+
+                <label for="description">
+                    Description
+                </label>
+
+                <textarea
+                    id="description"
+                    name="description"
+                    rows="4"
+                    required
+                >{{ old('description', $spot->description) }}</textarea>
+
+            </div>
+
+            <div class="spot-form-group">
+
+                <label for="history">
+                    History
+                </label>
+
+                <textarea
+                    id="history"
+                    name="history"
+                    rows="4"
+                >{{ old('history', $spot->history) }}</textarea>
+
+            </div>
 
         </div>
 
-    @endif
+    </section>
 
+    {{-- =========================================
+         LOCATION
+    ========================================= --}}
 
-    <form
-        id="tourist-spot-edit-form"
-        method="POST"
-        action="{{ route('admin.tourist-spots.update', $spot->tourist_id) }}"
-        class="spot-create-form"
-        enctype="multipart/form-data"
-    >
+    <section class="spot-form-card">
 
-        @csrf
-        @method('PUT')
+        <div class="spot-form-card-header">
+            <h2>Location</h2>
+        </div>
 
+        <div class="spot-form-card-body">
 
-        <section class="spot-form-card">
-
-            <div class="spot-form-card-header">
-                <h2>Information</h2>
-            </div>
-
-            <div class="spot-form-card-body">
-
-                <div class="spot-form-grid">
-
-                    <div class="spot-form-group">
-
-                        <label for="name">
-                            Spot Name
-                        </label>
-
-                        <input
-                            id="name"
-                            type="text"
-                            name="name"
-                            value="{{ old('name', $spot->name) }}"
-                            required
-                        >
-
-                    </div>
-
-
-                    <div class="spot-form-group">
-
-                        <label for="category">
-                            Category
-                        </label>
-
-                        <input
-                            id="category"
-                            type="text"
-                            name="category"
-                            value="{{ old('category', $spot->category) }}"
-                            list="category-list"
-                            required
-                        >
-
-                        <datalist id="category-list">
-
-                            @foreach($categories as $categoryOption)
-                                <option value="{{ $categoryOption }}"></option>
-                            @endforeach
-
-                        </datalist>
-
-                    </div>
-
-                </div>
-
+            <div class="spot-form-grid">
 
                 <div class="spot-form-group">
 
-                    <label for="description">
-                        Description
+                    <label for="latitude">
+                        Latitude
                     </label>
 
-                    <textarea
-                        id="description"
-                        name="description"
-                        rows="4"
+                    <input
+                        id="latitude"
+                        type="number"
+                        name="latitude"
+                        value="{{ old('latitude', $spot->latitude) }}"
+                        step="0.00000001"
+                        min="-90"
+                        max="90"
                         required
-                    >{{ old('description', $spot->description) }}</textarea>
+                    >
 
                 </div>
-
 
                 <div class="spot-form-group">
 
-                    <label for="history">
-                        History
-                    </label>
-
-                    <textarea
-                        id="history"
-                        name="history"
-                        rows="4"
-                    >{{ old('history', $spot->history) }}</textarea>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <section class="spot-form-card">
-
-            <div class="spot-form-card-header">
-                <h2>Location</h2>
-            </div>
-
-            <div class="spot-form-card-body">
-
-                <div class="spot-form-grid">
-
-                    <div class="spot-form-group">
-
-                        <label for="latitude">
-                            Latitude
-                        </label>
-
-                        <input
-                            id="latitude"
-                            type="number"
-                            name="latitude"
-                            value="{{ old('latitude', $spot->latitude) }}"
-                            step="0.00000001"
-                            required
-                        >
-
-                    </div>
-
-
-                    <div class="spot-form-group">
-
-                        <label for="longitude">
-                            Longitude
-                        </label>
-
-                        <input
-                            id="longitude"
-                            type="number"
-                            name="longitude"
-                            value="{{ old('longitude', $spot->longitude) }}"
-                            step="0.00000001"
-                            required
-                        >
-
-                    </div>
-
-                </div>
-
-
-                <div class="spot-form-group">
-
-                    <label for="address">
-                        Address
+                    <label for="longitude">
+                        Longitude
                     </label>
 
                     <input
-                        id="address"
-                        type="text"
-                        name="address"
-                        value="{{ old('address', $spot->address) }}"
+                        id="longitude"
+                        type="number"
+                        name="longitude"
+                        value="{{ old('longitude', $spot->longitude) }}"
+                        step="0.00000001"
+                        min="-180"
+                        max="180"
+                        required
                     >
 
                 </div>
 
             </div>
 
-        </section>
+            <div class="spot-form-group">
 
+                <label for="address">
+                    Address
+                </label>
 
-        <section class="spot-form-card">
-
-            <div class="spot-form-card-header">
-                <h2>Hours</h2>
-            </div>
-
-            <div class="spot-form-card-body">
-
-                <div class="spot-form-group">
-
-                    <label for="opening_hours">
-                        Opening Hours
-                    </label>
-
-                    <input
-                        id="opening_hours"
-                        type="text"
-                        name="opening_hours"
-                        value="{{ old('opening_hours', $spot->opening_hours) }}"
-                    >
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <section class="spot-form-card">
-
-            <div class="spot-form-card-header">
-                <h2>Media</h2>
-            </div>
-
-            <div class="spot-form-card-body">
-
-                <div class="spot-form-group">
-
-                    <label>
-                        Tourist Spot Photo
-                    </label>
-
-                    <input
-                        id="spot_photo"
-                        type="file"
-                        name="spot_photo"
-                        accept="image/jpeg,image/png,image/webp"
-                        hidden
-                    >
-
-                    <div>
-
-                        <label
-                            for="spot_photo"
-                            class="spot-photo-button"
-                        >
-                            Replace Photo
-                        </label>
-
-                    </div>
-
-                    <small>
-                        JPG, JPEG, PNG, or WEBP. Maximum file size: 10 MB.
-                    </small>
-
-                </div>
-
-
-                <div
-                    id="photo-preview-container"
-                    class="spot-form-group"
-                    {{ empty(old('image_url', $spot->image_url)) ? 'hidden' : '' }}
+                <input
+                    id="address"
+                    type="text"
+                    name="address"
+                    value="{{ old('address', $spot->address) }}"
+                    maxlength="500"
                 >
 
-                    <label>
-                        Current Photo
+            </div>
+
+        </div>
+
+    </section>
+
+    {{-- =========================================
+         OPENING HOURS
+    ========================================= --}}
+
+    <section class="spot-form-card">
+
+        <div class="spot-form-card-header">
+            <h2>Hours</h2>
+        </div>
+
+        <div class="spot-form-card-body">
+
+            <div class="spot-form-group">
+
+                <label for="opening_hours">
+                    Opening Hours
+                </label>
+
+                <input
+                    id="opening_hours"
+                    type="text"
+                    name="opening_hours"
+                    value="{{ old('opening_hours', $spot->opening_hours) }}"
+                    maxlength="255"
+                    placeholder="e.g. 8:00 AM - 5:00 PM"
+                >
+
+            </div>
+
+        </div>
+
+    </section>
+
+    {{-- =========================================
+         MEDIA — PHOTO UPLOAD ONLY
+    ========================================= --}}
+
+    <section class="spot-form-card">
+
+        <div class="spot-form-card-header">
+            <h2>Media</h2>
+        </div>
+
+        <div class="spot-form-card-body">
+
+            <div class="spot-form-group">
+
+                <label for="spot_photo">
+                    Tourist Spot Photo
+                </label>
+
+                <input
+                    id="spot_photo"
+                    type="file"
+                    name="spot_photo"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                >
+
+                <div>
+
+                    <label
+                        for="spot_photo"
+                        class="spot-photo-button"
+                    >
+                        Replace Photo
                     </label>
-
-                    <div>
-
-                        <img
-                            id="photo-preview"
-                            src="{{ old('image_url', $spot->image_url) }}"
-                            alt="Tourist spot photo preview"
-                            width="240"
-                        >
-
-                    </div>
 
                 </div>
 
+                <small>
+                    Optional. Leave unchanged to keep the current photo.
+                    Accepted formats: JPG, JPEG, PNG, or WEBP.
+                    Maximum file size: 10 MB.
+                </small>
 
-                <div class="spot-form-group">
+            </div>
 
-                    <label for="image_url">
-                        Image URL
-                    </label>
+            <div
+                id="photo-preview-container"
+                class="spot-form-group"
+                {{ empty($spot->image_url) ? 'hidden' : '' }}
+            >
 
-                    <input
-                        id="image_url"
-                        type="url"
-                        name="image_url"
-                        value="{{ old('image_url', $spot->image_url) }}"
-                        placeholder="https://..."
+                <label id="photo-preview-label">
+                    Current Photo
+                </label>
+
+                <div>
+
+                    <img
+                        id="photo-preview"
+                        @if(!empty($spot->image_url))
+                            src="{{ $spot->image_url }}"
+                        @endif
+                        alt="Tourist spot photo preview"
+                        width="240"
                     >
-
-                    <small id="image-url-helper">
-                        You may replace the current image by uploading a new photo or entering another image URL.
-                    </small>
 
                 </div>
 
             </div>
 
-        </section>
-
-
-        <div class="spot-form-bottom-actions">
-
-            <a
-                href="{{ route('admin.tourist-spots.show', $spot->tourist_id) }}"
-                class="spot-create-cancel-button"
-            >
-                Cancel
-            </a>
-
-            <button
-                type="submit"
-                class="spot-create-save-button"
-            >
-                Save Changes
-            </button>
-
         </div>
 
-    </form>
+    </section>
+
+    {{-- =========================================
+         BOTTOM ACTIONS
+    ========================================= --}}
+
+    <div class="spot-form-bottom-actions">
+
+        <a
+            href="{{ route('admin.tourist-spots.show', $spot->tourist_id) }}"
+            class="spot-create-cancel-button"
+        >
+            Cancel
+        </a>
+
+        <button
+            type="submit"
+            class="spot-create-save-button"
+        >
+            Save Changes
+        </button>
+
+    </div>
+
+</form>
 
 @endsection
 
-
 @push('scripts')
 
-    <script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
 
-        document.addEventListener(
-            'DOMContentLoaded',
-            function () {
+    const photoInput =
+        document.getElementById('spot_photo');
 
-                const photoInput =
-                    document.getElementById('spot_photo');
+    const previewContainer =
+        document.getElementById('photo-preview-container');
 
-                const imageUrlInput =
-                    document.getElementById('image_url');
+    const preview =
+        document.getElementById('photo-preview');
 
-                const imageUrlHelper =
-                    document.getElementById('image-url-helper');
+    const previewLabel =
+        document.getElementById('photo-preview-label');
 
-                const previewContainer =
-                    document.getElementById(
-                        'photo-preview-container'
-                    );
+    const existingUrl = @json($spot->image_url);
 
-                const preview =
-                    document.getElementById(
-                        'photo-preview'
-                    );
+    let previewUrl = null;
 
+    if (!photoInput || !previewContainer || !preview) {
+        return;
+    }
 
-                function showPreview(source) {
+    photoInput.addEventListener('change', function () {
 
-                    if (!source) {
+        if (previewUrl !== null) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
 
-                        preview.src = '';
+        const file = photoInput.files[0];
 
-                        previewContainer.hidden = true;
+        if (!file) {
 
-                        return;
+            if (existingUrl) {
+                preview.src = existingUrl;
+                previewContainer.hidden = false;
 
-                    }
-
-                    preview.src = source;
-
-                    previewContainer.hidden = false;
-
+                if (previewLabel) {
+                    previewLabel.textContent = 'Current Photo';
                 }
-
-
-                function enableImageUrl() {
-
-                    imageUrlInput.disabled = false;
-
-                    imageUrlHelper.textContent =
-                        'You may replace the current image by uploading a new photo or entering another image URL.';
-
-                }
-
-
-                function disableImageUrl() {
-
-                    imageUrlInput.value = '';
-
-                    imageUrlInput.disabled = true;
-
-                    imageUrlHelper.textContent =
-                        'Image URL is disabled because a new local photo has been selected.';
-
-                }
-
-
-                photoInput.addEventListener(
-                    'change',
-                    function () {
-
-                        const file =
-                            photoInput.files[0];
-
-
-                        if (!file) {
-
-                            enableImageUrl();
-
-                            showPreview(
-                                imageUrlInput.value.trim()
-                            );
-
-                            return;
-
-                        }
-
-
-                        disableImageUrl();
-
-
-                        const reader =
-                            new FileReader();
-
-
-                        reader.onload =
-                            function (event) {
-
-                                showPreview(
-                                    event.target.result
-                                );
-
-                            };
-
-
-                        reader.readAsDataURL(file);
-
-                    }
-                );
-
-
-                imageUrlInput.addEventListener(
-                    'input',
-                    function () {
-
-                        if (
-                            photoInput.files.length > 0
-                        ) {
-                            return;
-                        }
-
-
-                        showPreview(
-                            imageUrlInput.value.trim()
-                        );
-
-                    }
-                );
-
+            } else {
+                preview.removeAttribute('src');
+                previewContainer.hidden = true;
             }
-        );
 
-    </script>
+            return;
+        }
+
+        if (!file.type.startsWith('image/')) {
+            photoInput.value = '';
+
+            if (existingUrl) {
+                preview.src = existingUrl;
+                previewContainer.hidden = false;
+            } else {
+                preview.removeAttribute('src');
+                previewContainer.hidden = true;
+            }
+
+            alert('Please select a valid image file.');
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+
+        preview.src = previewUrl;
+        previewContainer.hidden = false;
+
+        if (previewLabel) {
+            previewLabel.textContent = 'New Photo Preview';
+        }
+
+    });
+
+    window.addEventListener('pagehide', function () {
+        if (previewUrl !== null) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
+    });
+
+});
+</script>
 
 @endpush

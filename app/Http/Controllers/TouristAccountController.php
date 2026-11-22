@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -9,8 +8,14 @@ class TouristAccountController extends Controller
 {
     /*
     |--------------------------------------------------------------------------
-    | Tourist Accounts Directory
+    | TOURIST ACCOUNTS DIRECTORY
     |--------------------------------------------------------------------------
+    |
+    | Optimizations:
+    | - One aggregate query for all three account statistics.
+    | - Preserve existing filters and pagination.
+    | - Retrieve only the columns required by the directory.
+    |
     */
 
     public function index(Request $request)
@@ -19,9 +24,62 @@ class TouristAccountController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $search = trim($request->get('search', ''));
-        $period = trim($request->get('period', 'all'));
-        $status = trim($request->get('status', 'all'));
+        $searchInput = $request->input('search', '');
+        $periodInput = $request->input('period', 'all');
+        $statusInput = $request->input('status', 'all');
+
+        $search = is_string($searchInput)
+            ? trim(mb_substr($searchInput, 0, 100))
+            : '';
+
+        $period = in_array(
+            $periodInput,
+            ['all', '7', '30', '90'],
+            true
+        ) ? $periodInput : 'all';
+
+        $status = in_array(
+            $statusInput,
+            ['all', 'active', 'inactive'],
+            true
+        ) ? $statusInput : 'all';
+
+        /*
+        |--------------------------------------------------------------------------
+        | ONE QUERY FOR TOTAL, ACTIVE AND INACTIVE COUNTS
+        |--------------------------------------------------------------------------
+        */
+
+        $statistics = DB::table('profiles')
+            ->where('role', 'tourist')
+            ->selectRaw(
+                'COUNT(*) AS total_tourists'
+            )
+            ->selectRaw(
+                'COUNT(*) FILTER (WHERE is_active IS TRUE) AS active_tourists'
+            )
+            ->selectRaw(
+                'COUNT(*) FILTER (WHERE is_active IS FALSE) AS inactive_tourists'
+            )
+            ->first();
+
+        $totalTourists = (int) (
+            $statistics->total_tourists ?? 0
+        );
+
+        $activeTourists = (int) (
+            $statistics->active_tourists ?? 0
+        );
+
+        $inactiveTourists = (int) (
+            $statistics->inactive_tourists ?? 0
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | TOURIST DIRECTORY QUERY
+        |--------------------------------------------------------------------------
+        */
 
         $query = DB::table('profiles as p')
             ->leftJoin(
@@ -43,86 +101,86 @@ class TouristAccountController extends Controller
                 'u.email'
             );
 
+        /*
+        |--------------------------------------------------------------------------
+        | SEARCH FILTER
+        |--------------------------------------------------------------------------
+        */
+
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where(
-                    'p.first_name',
-                    'ilike',
-                    '%' . $search . '%'
-                )
-                ->orWhere(
-                    'p.last_name',
-                    'ilike',
-                    '%' . $search . '%'
-                )
-                ->orWhereRaw(
-                    "CONCAT(p.first_name, ' ', p.last_name) ILIKE ?",
-                    ['%' . $search . '%']
-                )
-                ->orWhere(
-                    'p.phone_number',
-                    'ilike',
-                    '%' . $search . '%'
-                )
-                ->orWhere(
-                    'u.email',
-                    'ilike',
-                    '%' . $search . '%'
-                );
-            });
-        }
+            $searchTerm = '%' . $search . '%';
 
-        if ($period === '7') {
             $query->where(
-                'p.created_at',
-                '>=',
-                now()->subDays(7)
+                function ($q) use ($searchTerm) {
+                    $q
+                        ->where(
+                            'p.first_name',
+                            'ilike',
+                            $searchTerm
+                        )
+                        ->orWhere(
+                            'p.last_name',
+                            'ilike',
+                            $searchTerm
+                        )
+                        ->orWhereRaw(
+                            "CONCAT(p.first_name, ' ', p.last_name) ILIKE ?",
+                            [$searchTerm]
+                        )
+                        ->orWhere(
+                            'p.phone_number',
+                            'ilike',
+                            $searchTerm
+                        )
+                        ->orWhere(
+                            'u.email',
+                            'ilike',
+                            $searchTerm
+                        );
+                }
             );
         }
 
-        if ($period === '30') {
+        /*
+        |--------------------------------------------------------------------------
+        | DATE FILTER
+        |--------------------------------------------------------------------------
+        */
+
+        if ($period !== 'all') {
             $query->where(
                 'p.created_at',
                 '>=',
-                now()->subDays(30)
+                now()->subDays((int) $period)
             );
         }
 
-        if ($period === '90') {
-            $query->where(
-                'p.created_at',
-                '>=',
-                now()->subDays(90)
-            );
-        }
+        /*
+        |--------------------------------------------------------------------------
+        | STATUS FILTER
+        |--------------------------------------------------------------------------
+        */
 
         if ($status === 'active') {
             $query->where('p.is_active', true);
-        }
-
-        if ($status === 'inactive') {
+        } elseif ($status === 'inactive') {
             $query->where('p.is_active', false);
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | PAGINATION
+        |--------------------------------------------------------------------------
+        |
+        | Retain the original page size and ordering.
+        |
+        */
 
         $tourists = $query
             ->orderByDesc('p.is_active')
             ->orderByDesc('p.created_at')
             ->paginate(8)
             ->withQueryString();
-
-        $totalTourists = DB::table('profiles')
-            ->where('role', 'tourist')
-            ->count();
-
-        $activeTourists = DB::table('profiles')
-            ->where('role', 'tourist')
-            ->where('is_active', true)
-            ->count();
-
-        $inactiveTourists = DB::table('profiles')
-            ->where('role', 'tourist')
-            ->where('is_active', false)
-            ->count();
 
         return view(
             'admin.tourist-accounts.index',
@@ -138,11 +196,21 @@ class TouristAccountController extends Controller
         );
     }
 
-
     /*
     |--------------------------------------------------------------------------
-    | Tourist Account Details
+    | TOURIST ACCOUNT DETAILS
     |--------------------------------------------------------------------------
+    |
+    | Previously:
+    | - One tourist profile query.
+    | - Two trip history queries.
+    | - One reviews query.
+    | - One incidents query.
+    |
+    | Now:
+    | - One tourist profile query.
+    | - One combined statistics query.
+    |
     */
 
     public function show($id)
@@ -155,22 +223,67 @@ class TouristAccountController extends Controller
 
         abort_if(!$tourist, 404);
 
-        $tripCount = DB::table('trip_history')
-            ->where('user_id', $id)
-            ->count();
+        /*
+        |--------------------------------------------------------------------------
+        | COMBINED TOURIST ACTIVITY STATISTICS
+        |--------------------------------------------------------------------------
+        |
+        | PostgreSQL executes these scalar subqueries
+        | within one database request.
+        |
+        */
 
-        $completedTrips = DB::table('trip_history')
-            ->where('user_id', $id)
-            ->where('status', 'Completed')
-            ->count();
+        $statistics = DB::selectOne(
+            "
+            SELECT
+                (
+                    SELECT COUNT(*)
+                    FROM public.trip_history
+                    WHERE user_id = ?
+                ) AS trip_count,
 
-        $reviewCount = DB::table('reviews')
-            ->where('user_id', $id)
-            ->count();
+                (
+                    SELECT COUNT(*)
+                    FROM public.trip_history
+                    WHERE user_id = ?
+                      AND status = 'Completed'
+                ) AS completed_trips,
 
-        $incidentCount = DB::table('incidents')
-            ->where('user_id', $id)
-            ->count();
+                (
+                    SELECT COUNT(*)
+                    FROM public.reviews
+                    WHERE user_id = ?
+                ) AS review_count,
+
+                (
+                    SELECT COUNT(*)
+                    FROM public.incidents
+                    WHERE user_id = ?
+                ) AS incident_count
+            ",
+            [
+                $id,
+                $id,
+                $id,
+                $id,
+            ]
+        );
+
+        $tripCount = (int) (
+            $statistics->trip_count ?? 0
+        );
+
+        $completedTrips = (int) (
+            $statistics->completed_trips ?? 0
+        );
+
+        $reviewCount = (int) (
+            $statistics->review_count ?? 0
+        );
+
+        $incidentCount = (int) (
+            $statistics->incident_count ?? 0
+        );
 
         return view(
             'admin.tourist-accounts.show',
@@ -184,11 +297,16 @@ class TouristAccountController extends Controller
         );
     }
 
-
     /*
     |--------------------------------------------------------------------------
-    | Activate / Deactivate Tourist Account
+    | ACTIVATE / DEACTIVATE TOURIST ACCOUNT
     |--------------------------------------------------------------------------
+    |
+    | The update includes the role check and directly
+    | identifies whether the tourist account exists.
+    |
+    | This removes the preliminary SELECT query.
+    |
     */
 
     public function updateStatus(Request $request, $id)
@@ -197,13 +315,6 @@ class TouristAccountController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $tourist = DB::table('profiles')
-            ->where('id', $id)
-            ->where('role', 'tourist')
-            ->first();
-
-        abort_if(!$tourist, 404);
-
         $validated = $request->validate([
             'is_active' => [
                 'required',
@@ -211,14 +322,22 @@ class TouristAccountController extends Controller
             ],
         ]);
 
-        DB::table('profiles')
+        $isActive = (bool) $validated['is_active'];
+
+        $affected = DB::table('profiles')
             ->where('id', $id)
             ->where('role', 'tourist')
             ->update([
-                'is_active' => (bool) $validated['is_active'],
+                'is_active' => $isActive,
             ]);
 
-        $message = $validated['is_active']
+        abort_if(
+            $affected === 0,
+            404,
+            'Tourist account not found.'
+        );
+
+        $message = $isActive
             ? 'Tourist account reactivated successfully.'
             : 'Tourist account deactivated successfully.';
 
@@ -228,10 +347,9 @@ class TouristAccountController extends Controller
         );
     }
 
-
     /*
     |--------------------------------------------------------------------------
-    | Shared Tourist Query
+    | SHARED TOURIST PROFILE QUERY
     |--------------------------------------------------------------------------
     */
 

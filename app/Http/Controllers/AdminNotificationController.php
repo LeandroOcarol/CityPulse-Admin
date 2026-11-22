@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
@@ -10,18 +9,10 @@ use Illuminate\Support\Str;
 
 class AdminNotificationController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | AUTHENTICATED ADMINISTRATOR
-    |--------------------------------------------------------------------------
-    */
-
     private function adminId(): ?string
     {
         $admin = session('admin_user', []);
-
         $id = data_get($admin, 'id');
-
         $role = strtolower(
             (string) data_get($admin, 'role', '')
         );
@@ -39,11 +30,11 @@ class AdminNotificationController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | RETRIEVE NOTIFICATIONS
+    | READ EXISTING NOTIFICATIONS
     |--------------------------------------------------------------------------
     |
-    | Fast read-only endpoint.
-    | Does not synchronize source tables.
+    | One database request retrieves the most recent
+    | notifications and the unread count.
     |
     */
 
@@ -58,17 +49,9 @@ class AdminNotificationController extends Controller
         }
 
         try {
-            $unreadCount = DB::table('admin_notifications')
+            $rows = DB::table('admin_notifications')
                 ->where('admin_id', $adminId)
-                ->whereNull('read_at')
-                ->count();
-
-            $notifications = DB::table('admin_notifications')
-                ->where('admin_id', $adminId)
-                ->orderByDesc('created_at')
-                ->orderByDesc('id')
-                ->limit(30)
-                ->get([
+                ->select([
                     'id',
                     'source_type',
                     'title',
@@ -77,6 +60,26 @@ class AdminNotificationController extends Controller
                     'created_at',
                     'read_at',
                 ])
+                ->selectSub(
+                    function ($query) use ($adminId) {
+                        $query
+                            ->from('admin_notifications')
+                            ->selectRaw('COUNT(*)')
+                            ->where('admin_id', $adminId)
+                            ->whereNull('read_at');
+                    },
+                    'unread_count'
+                )
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(30)
+                ->get();
+
+            $unreadCount = $rows->isNotEmpty()
+                ? (int) $rows->first()->unread_count
+                : 0;
+
+            $notifications = $rows
                 ->map(function ($notification) {
                     return [
                         'id' => $notification->id,
@@ -85,7 +88,8 @@ class AdminNotificationController extends Controller
                         'message' => $notification->message,
                         'url' => $notification->target_url,
                         'created_at' => $notification->created_at,
-                        'is_read' => $notification->read_at !== null,
+                        'is_read' =>
+                            $notification->read_at !== null,
                     ];
                 })
                 ->values();
@@ -111,7 +115,7 @@ class AdminNotificationController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | SYNCHRONIZE NEW ACTIVITY
+    | SYNCHRONIZE RECENT ACTIVITY
     |--------------------------------------------------------------------------
     */
 
@@ -126,9 +130,8 @@ class AdminNotificationController extends Controller
         }
 
         try {
-            $insertedCount = $this->synchronizeNotifications(
-                $adminId
-            );
+            $insertedCount =
+                $this->synchronizeNotifications($adminId);
 
             $unreadCount = DB::table('admin_notifications')
                 ->where('admin_id', $adminId)
@@ -157,243 +160,261 @@ class AdminNotificationController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | OPTIMIZED NOTIFICATION SYNCHRONIZATION
+    | NOTIFICATION SYNCHRONIZATION
     |--------------------------------------------------------------------------
     |
-    | 1. Preserve the administrator's original baseline.
-    | 2. Search three event sources in one SQL request.
-    | 3. Exclude events with existing notifications.
-    | 4. Insert up to 100 new notifications per request.
+    | Normal request:
+    |   1. Read existing watcher.
+    |   2. Fetch new events from all three sources.
+    |   3. Insert new notifications, if any.
     |
-    | Existing incidents and notifications are preserved.
+    | Watcher initialization occurs once per administrator.
+    |
+    | This preserves the original watcher timestamp.
+    | It does not backfill events before that timestamp.
     |
     */
 
     private function synchronizeNotifications(
         string $adminId
     ): int {
-        return DB::transaction(function () use ($adminId) {
+        /*
+        |--------------------------------------------------------------------------
+        | FIND EXISTING WATCHER
+        |--------------------------------------------------------------------------
+        */
 
-            /*
-            |--------------------------------------------------------------------------
-            | INITIALIZE WATCHER
-            |--------------------------------------------------------------------------
-            */
+        $startedAt = DB::table(
+            'admin_notification_watchers'
+        )
+            ->where('admin_id', $adminId)
+            ->value('started_at');
 
-            $created = DB::table(
+        /*
+        |--------------------------------------------------------------------------
+        | FIRST-TIME WATCHER INITIALIZATION
+        |--------------------------------------------------------------------------
+        |
+        | A new watcher establishes the current baseline.
+        | Old incidents, registrations and reviews are not
+        | incorrectly reported as new activity.
+        |
+        */
+
+        if ($startedAt === null) {
+            $inserted = DB::table(
                 'admin_notification_watchers'
             )->insertOrIgnore([
                 'admin_id' => $adminId,
                 'started_at' => DB::raw('CURRENT_TIMESTAMP'),
             ]);
 
-            if ($created > 0) {
+            if ($inserted > 0) {
                 return 0;
             }
 
-            $watcher = DB::table(
+            /*
+            | Another request may have created the watcher
+            | concurrently. Continue using its timestamp.
+            */
+
+            $startedAt = DB::table(
                 'admin_notification_watchers'
             )
                 ->where('admin_id', $adminId)
-                ->first();
+                ->value('started_at');
 
-            if (!$watcher) {
+            if ($startedAt === null) {
                 throw new \RuntimeException(
                     'Notification watcher could not be found.'
                 );
             }
+        }
 
-            /*
-            |--------------------------------------------------------------------------
-            | FETCH UNSENT EVENTS
-            |--------------------------------------------------------------------------
-            |
-            | All source queries use the same watcher baseline.
-            | Each source is checked against existing notifications.
-            |
-            | Bound parameters prevent SQL injection.
-            |
-            */
+        /*
+        |--------------------------------------------------------------------------
+        | FETCH UNSENT EVENTS
+        |--------------------------------------------------------------------------
+        |
+        | All three event sources are checked in one
+        | database request.
+        |
+        | The NOT EXISTS checks prevent already delivered
+        | events from being returned again.
+        |
+        */
 
-            $sql = <<<'SQL'
-                SELECT
-                    events.source_type,
-                    events.source_id,
-                    events.detail,
-                    events.created_at
-                FROM (
-                    SELECT
-                        'incident' AS source_type,
-                        i.incident_id::text AS source_id,
-                        COALESCE(i.title, '') AS detail,
-                        i.created_at
-                    FROM public.incidents AS i
-                    WHERE i.created_at > ?::timestamptz
-                      AND NOT EXISTS (
-                          SELECT 1
-                          FROM public.admin_notifications AS n
-                          WHERE n.admin_id = ?::uuid
-                            AND n.source_type = 'incident'
-                            AND n.source_id = i.incident_id::text
-                      )
+        $sql = <<<'SQL'
+SELECT
+    events.source_type,
+    events.source_id,
+    events.detail,
+    events.created_at
+FROM (
+    SELECT
+        'incident' AS source_type,
+        i.incident_id::text AS source_id,
+        COALESCE(i.title, '') AS detail,
+        i.created_at
+    FROM public.incidents AS i
+    WHERE i.created_at > ?::timestamptz
+      AND NOT EXISTS (
+          SELECT 1
+          FROM public.admin_notifications AS n
+          WHERE n.admin_id = ?::uuid
+            AND n.source_type = 'incident'
+            AND n.source_id = i.incident_id::text
+      )
 
-                    UNION ALL
+    UNION ALL
 
-                    SELECT
-                        'tourist_registration' AS source_type,
-                        p.id::text AS source_id,
-                        TRIM(
-                            CONCAT_WS(
-                                ' ',
-                                NULLIF(p.first_name, ''),
-                                NULLIF(p.last_name, '')
-                            )
-                        ) AS detail,
-                        p.created_at
-                    FROM public.profiles AS p
-                    WHERE p.role = 'tourist'
-                      AND p.created_at > ?::timestamptz
-                      AND NOT EXISTS (
-                          SELECT 1
-                          FROM public.admin_notifications AS n
-                          WHERE n.admin_id = ?::uuid
-                            AND n.source_type = 'tourist_registration'
-                            AND n.source_id = p.id::text
-                      )
+    SELECT
+        'tourist_registration' AS source_type,
+        p.id::text AS source_id,
+        TRIM(
+            CONCAT_WS(
+                ' ',
+                NULLIF(p.first_name, ''),
+                NULLIF(p.last_name, '')
+            )
+        ) AS detail,
+        p.created_at
+    FROM public.profiles AS p
+    WHERE p.role = 'tourist'
+      AND p.created_at > ?::timestamptz
+      AND NOT EXISTS (
+          SELECT 1
+          FROM public.admin_notifications AS n
+          WHERE n.admin_id = ?::uuid
+            AND n.source_type = 'tourist_registration'
+            AND n.source_id = p.id::text
+      )
 
-                    UNION ALL
+    UNION ALL
 
-                    SELECT
-                        'review' AS source_type,
-                        r.review_id::text AS source_id,
-                        COALESCE(r.rating::text, '') AS detail,
-                        r.created_at
-                    FROM public.reviews AS r
-                    WHERE r.created_at > ?::timestamptz
-                      AND NOT EXISTS (
-                          SELECT 1
-                          FROM public.admin_notifications AS n
-                          WHERE n.admin_id = ?::uuid
-                            AND n.source_type = 'review'
-                            AND n.source_id = r.review_id::text
-                      )
-                ) AS events
-                ORDER BY
-                    events.created_at ASC,
-                    events.source_type ASC,
-                    events.source_id ASC
-                LIMIT 100
-            SQL;
+    SELECT
+        'review' AS source_type,
+        r.review_id::text AS source_id,
+        COALESCE(r.rating::text, '') AS detail,
+        r.created_at
+    FROM public.reviews AS r
+    WHERE r.created_at > ?::timestamptz
+      AND NOT EXISTS (
+          SELECT 1
+          FROM public.admin_notifications AS n
+          WHERE n.admin_id = ?::uuid
+            AND n.source_type = 'review'
+            AND n.source_id = r.review_id::text
+      )
+) AS events
+ORDER BY
+    events.created_at ASC,
+    events.source_type ASC,
+    events.source_id ASC
+LIMIT 100
+SQL;
 
-            $events = DB::select($sql, [
-                $watcher->started_at,
-                $adminId,
+        $events = DB::select($sql, [
+            $startedAt,
+            $adminId,
+            $startedAt,
+            $adminId,
+            $startedAt,
+            $adminId,
+        ]);
 
-                $watcher->started_at,
-                $adminId,
+        if (empty($events)) {
+            return 0;
+        }
 
-                $watcher->started_at,
-                $adminId,
-            ]);
+        /*
+        |--------------------------------------------------------------------------
+        | PREPARE NOTIFICATION RECORDS
+        |--------------------------------------------------------------------------
+        */
 
-            if (empty($events)) {
-                return 0;
+        $notifications = [];
+
+        foreach ($events as $event) {
+            $sourceType = (string) $event->source_type;
+            $sourceId = (string) $event->source_id;
+            $detail = trim((string) $event->detail);
+
+            if ($sourceType === 'incident') {
+                $title = 'New Incident Report';
+
+                $message = $detail !== ''
+                    ? 'New incident submitted: ' . $detail
+                    : 'A tourist submitted a new incident report.';
+
+                $targetUrl = route(
+                    'admin.incident-reports.show',
+                    ['id' => $sourceId],
+                    false
+                );
+
+            } elseif ($sourceType === 'tourist_registration') {
+                $title = 'New Tourist Registration';
+
+                $message = $detail !== ''
+                    ? $detail . ' registered in CityPulse.'
+                    : 'A new tourist registered in CityPulse.';
+
+                $targetUrl = route(
+                    'admin.tourist-accounts.show',
+                    ['id' => $sourceId],
+                    false
+                );
+
+            } elseif ($sourceType === 'review') {
+                $title = 'New Rating & Feedback';
+
+                $message = $detail !== ''
+                    ? 'A tourist submitted a ' .
+                        $detail . '-star rating.'
+                    : 'A tourist submitted new feedback.';
+
+                $targetUrl = route(
+                    'admin.ratings-feedback.show',
+                    ['id' => $sourceId],
+                    false
+                );
+
+            } else {
+                continue;
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | PREPARE NOTIFICATION BATCH
-            |--------------------------------------------------------------------------
-            */
+            $notifications[] = [
+                'admin_id' => $adminId,
+                'source_type' => $sourceType,
+                'source_id' => $sourceId,
+                'title' => $title,
+                'message' => $message,
+                'target_url' => $targetUrl,
+                'created_at' => $event->created_at,
+                'read_at' => null,
+            ];
+        }
 
-            $notifications = [];
+        if (empty($notifications)) {
+            return 0;
+        }
 
-            foreach ($events as $event) {
+        /*
+        |--------------------------------------------------------------------------
+        | INSERT ONLY NEW NOTIFICATIONS
+        |--------------------------------------------------------------------------
+        |
+        | Existing unique constraints provide duplicate
+        | protection for concurrent synchronization.
+        |
+        | This modifies only admin_notifications,
+        | never the source incidents, profiles or reviews.
+        |
+        */
 
-                $sourceType = (string) $event->source_type;
-                $sourceId = (string) $event->source_id;
-                $detail = trim((string) $event->detail);
-
-                $title = '';
-                $message = '';
-                $targetUrl = '';
-
-                if ($sourceType === 'incident') {
-
-                    $title = 'New Incident Report';
-
-                    $message = $detail !== ''
-                        ? 'New incident submitted: ' . $detail
-                        : 'A tourist submitted a new incident report.';
-
-                    $targetUrl = route(
-                        'admin.incident-reports.show',
-                        ['id' => $sourceId],
-                        false
-                    );
-
-                } elseif ($sourceType === 'tourist_registration') {
-
-                    $title = 'New Tourist Registration';
-
-                    $message = $detail !== ''
-                        ? $detail . ' registered in CityPulse.'
-                        : 'A new tourist registered in CityPulse.';
-
-                    $targetUrl = route(
-                        'admin.tourist-accounts.show',
-                        ['id' => $sourceId],
-                        false
-                    );
-
-                } elseif ($sourceType === 'review') {
-
-                    $title = 'New Rating & Feedback';
-
-                    $message = $detail !== ''
-                        ? 'A tourist submitted a ' .
-                            $detail . '-star rating.'
-                        : 'A tourist submitted new feedback.';
-
-                    $targetUrl = route(
-                        'admin.ratings-feedback.show',
-                        ['id' => $sourceId],
-                        false
-                    );
-
-                } else {
-                    continue;
-                }
-
-                $notifications[] = [
-                    'admin_id' => $adminId,
-                    'source_type' => $sourceType,
-                    'source_id' => $sourceId,
-                    'title' => $title,
-                    'message' => $message,
-                    'target_url' => $targetUrl,
-                    'created_at' => $event->created_at,
-                    'read_at' => null,
-                ];
-            }
-
-            if (empty($notifications)) {
-                return 0;
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | BULK INSERT
-            |--------------------------------------------------------------------------
-            |
-            | The existing unique database constraint prevents
-            | duplicate notifications, including concurrent inserts.
-            |
-            */
-
-            return DB::table('admin_notifications')
-                ->insertOrIgnore($notifications);
-        });
+        return DB::table('admin_notifications')
+            ->insertOrIgnore($notifications);
     }
 
     /*
@@ -415,10 +436,12 @@ class AdminNotificationController extends Controller
         }
 
         try {
-            $notification = DB::table('admin_notifications')
+            $notification = DB::table(
+                'admin_notifications'
+            )
                 ->where('id', $id)
                 ->where('admin_id', $adminId)
-                ->first();
+                ->first(['id', 'target_url']);
 
             if (!$notification) {
                 return response()->json([
@@ -457,8 +480,9 @@ class AdminNotificationController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function markAllRead(Request $request): JsonResponse
-    {
+    public function markAllRead(
+        Request $request
+    ): JsonResponse {
         $adminId = $this->adminId();
 
         if (!$adminId) {

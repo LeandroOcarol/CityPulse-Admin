@@ -9,7 +9,10 @@
 .tourist-spot-edit-page .content {
     padding: 24px 28px 32px;
 
-    overflow-x: hidden;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
     overflow-y: auto;
 }
 
@@ -417,4 +420,47 @@
         width: auto;
         align-self: flex-start;
     }
+}
+
+/* Page-scoped safeguards against clipped two-column edit/create forms. */
+.tourist-spot-create-page .content > *,
+.tourist-spot-edit-page .content > *,
+.tourist-spot-create-page .spot-create-form,
+.tourist-spot-edit-page .spot-create-form {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.tourist-spot-create-page .spot-form-card,
+.tourist-spot-edit-page .spot-form-card,
+.tourist-spot-create-page .spot-form-card-body,
+.tourist-spot-edit-page .spot-form-card-body {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.tourist-spot-create-page .spot-form-grid,
+.tourist-spot-edit-page .spot-form-grid {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.tourist-spot-create-page .spot-form-group input,
+.tourist-spot-create-page .spot-form-group textarea,
+.tourist-spot-edit-page .spot-form-group input,
+.tourist-spot-edit-page .spot-form-group textarea {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* Hide the native photo input; use the styled upload button */
+.spot-form-group input[type="file"][hidden] {
+    display: none !important;
 }

@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -10,12 +9,6 @@ use Illuminate\Validation\Rule;
 
 class GeofenceZoneController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | SUPPORTED ADMIN ZONE TYPES
-    |--------------------------------------------------------------------------
-    */
-
     private const ZONE_TYPES = [
         'Safe',
         'Medium Risk',
@@ -23,21 +16,11 @@ class GeofenceZoneController extends Controller
         'Tourist',
     ];
 
-    /*
-    |--------------------------------------------------------------------------
-    | AUTHORIZATION
-    |--------------------------------------------------------------------------
-    */
-
     private function adminId(): ?string
     {
         $admin = session('admin_user', []);
-
         $id = data_get($admin, 'id');
-
-        $role = strtolower(
-            (string) data_get($admin, 'role', '')
-        );
+        $role = strtolower((string) data_get($admin, 'role', ''));
 
         if (
             $role !== 'admin' ||
@@ -61,12 +44,6 @@ class GeofenceZoneController extends Controller
         return $adminId;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | VALIDATION
-    |--------------------------------------------------------------------------
-    */
-
     private function validatedZone(Request $request): array
     {
         return $request->validate([
@@ -75,42 +52,72 @@ class GeofenceZoneController extends Controller
                 'string',
                 'max:150',
             ],
-
             'zone_type' => [
                 'required',
                 Rule::in(self::ZONE_TYPES),
             ],
-
             'latitude' => [
                 'required',
                 'numeric',
                 'between:-90,90',
             ],
-
             'longitude' => [
                 'required',
                 'numeric',
                 'between:-180,180',
             ],
-
             'radius_meters' => [
                 'required',
                 'integer',
                 'between:1,50000',
             ],
-
             'alert_message' => [
                 'required',
                 'string',
                 'max:1000',
             ],
-
             'tourist_id' => [
                 'nullable',
                 'integer',
                 Rule::exists('tourist_spots', 'tourist_id'),
             ],
         ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TOURIST SPOTS WITH POSTGIS COORDINATES
+    |--------------------------------------------------------------------------
+    */
+
+    private function touristSpots()
+    {
+        return DB::table('tourist_spots')
+            ->select(
+                'tourist_id',
+                'name'
+            )
+            ->selectRaw(
+                'extensions.ST_Y(location::extensions.geometry) AS latitude'
+            )
+            ->selectRaw(
+                'extensions.ST_X(location::extensions.geometry) AS longitude'
+            )
+            ->orderBy('name')
+            ->get()
+            ->map(function ($spot) {
+                return [
+                    'tourist_id' => (int) $spot->tourist_id,
+                    'name' => $spot->name,
+                    'latitude' => $spot->latitude === null
+                        ? null
+                        : (float) $spot->latitude,
+                    'longitude' => $spot->longitude === null
+                        ? null
+                        : (float) $spot->longitude,
+                ];
+            })
+            ->values();
     }
 
     /*
@@ -131,11 +138,7 @@ class GeofenceZoneController extends Controller
             !is_string($selectedType) ||
             (
                 $selectedType !== 'all' &&
-                !in_array(
-                    $selectedType,
-                    self::ZONE_TYPES,
-                    true
-                )
+                !in_array($selectedType, self::ZONE_TYPES, true)
             )
         ) {
             $selectedType = 'all';
@@ -147,15 +150,7 @@ class GeofenceZoneController extends Controller
             $search = '';
         }
 
-        $search = trim(
-            mb_substr($search, 0, 100)
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | ZONE SUMMARY
-        |--------------------------------------------------------------------------
-        */
+        $search = trim(mb_substr($search, 0, 100));
 
         $summaryRows = DB::table('geofence_zones')
             ->whereIn('zone_type', self::ZONE_TYPES)
@@ -182,12 +177,6 @@ class GeofenceZoneController extends Controller
             }
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | ZONE DIRECTORY QUERY
-        |--------------------------------------------------------------------------
-        */
-
         $query = DB::table('geofence_zones as gz')
             ->leftJoin(
                 'tourist_spots as ts',
@@ -195,50 +184,55 @@ class GeofenceZoneController extends Controller
                 '=',
                 'gz.tourist_id'
             )
-            ->whereIn(
-                'gz.zone_type',
-                self::ZONE_TYPES
-            );
+            ->whereIn('gz.zone_type', self::ZONE_TYPES);
 
         if ($selectedType !== 'all') {
-            $query->where(
-                'gz.zone_type',
-                $selectedType
-            );
+            $query->where('gz.zone_type', $selectedType);
         }
 
         if ($search !== '') {
-            $escapedSearch = addcslashes(
-                $search,
-                '\\%_'
-            );
-
+            $escapedSearch = addcslashes($search, '\\%_');
             $searchTerm = '%' . $escapedSearch . '%';
 
-            $query->where(
-                function ($subQuery) use ($searchTerm) {
-                    $subQuery
-                        ->whereRaw(
-                            "gz.zone_name ILIKE ? ESCAPE '\\'",
-                            [$searchTerm]
-                        )
-                        ->orWhereRaw(
-                            "ts.name ILIKE ? ESCAPE '\\'",
-                            [$searchTerm]
-                        );
-                }
-            );
+            $query->where(function ($subQuery) use ($searchTerm) {
+                $subQuery
+                    ->whereRaw(
+                        "gz.zone_name ILIKE ? ESCAPE '\\'",
+                        [$searchTerm]
+                    )
+                    ->orWhereRaw(
+                        "ts.name ILIKE ? ESCAPE '\\'",
+                        [$searchTerm]
+                    );
+            });
         }
 
         /*
         |--------------------------------------------------------------------------
-        | MAP COORDINATES
+        | IDENTIFY ZONES REFERENCED BY INCIDENTS
+        |--------------------------------------------------------------------------
+        */
+
+        $linkedZoneIds = DB::table('incidents')
+            ->whereNotNull('zone_id')
+            ->distinct()
+            ->pluck('zone_id')
+            ->map(function ($id) {
+                return (int) $id;
+            })
+            ->all();
+
+        /*
+        |--------------------------------------------------------------------------
+        | GET ZONES AND DELETE ELIGIBILITY
         |--------------------------------------------------------------------------
         */
 
         $zones = $query
             ->select(
                 'gz.zone_id',
+                'gz.tourist_id',
+                'gz.created_by',
                 'gz.zone_name',
                 'gz.zone_type',
                 'gz.radius_meters',
@@ -253,26 +247,37 @@ class GeofenceZoneController extends Controller
             )
             ->orderBy('gz.zone_name')
             ->get()
-            ->map(function ($zone) {
+            ->map(function ($zone) use ($linkedZoneIds) {
+                /*
+                | Admin-created zones may be deleted even when
+                | associated with a tourist spot.
+                |
+                | Original system-created zones remain protected.
+                | Incident-linked zones remain protected.
+                */
+
+                $isAdminCreated = $zone->created_by !== null;
+
+                $hasIncidentReferences = in_array(
+                    (int) $zone->zone_id,
+                    $linkedZoneIds,
+                    true
+                );
+
                 return [
                     'zone_id' => $zone->zone_id,
-
+                    'can_delete' =>
+                        $isAdminCreated &&
+                        !$hasIncidentReferences,
                     'zone_name' => $zone->zone_name,
-
                     'zone_type' => $zone->zone_type,
-
                     'radius_meters' =>
                         (float) ($zone->radius_meters ?? 0),
-
                     'alert_message' => $zone->alert_message,
-
-                    'tourist_spot_name' =>
-                        $zone->tourist_spot_name,
-
+                    'tourist_spot_name' => $zone->tourist_spot_name,
                     'latitude' => $zone->latitude === null
                         ? null
                         : (float) $zone->latitude,
-
                     'longitude' => $zone->longitude === null
                         ? null
                         : (float) $zone->longitude,
@@ -280,12 +285,6 @@ class GeofenceZoneController extends Controller
             })
             ->values()
             ->all();
-
-        /*
-        |--------------------------------------------------------------------------
-        | VALID MAPPED ZONES
-        |--------------------------------------------------------------------------
-        */
 
         $mappedZoneCount = 0;
 
@@ -334,15 +333,10 @@ class GeofenceZoneController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $touristSpots = DB::table('tourist_spots')
-            ->select('tourist_id', 'name')
-            ->orderBy('name')
-            ->get();
-
         return view('admin.geofence-zones.form', [
             'mode' => 'create',
             'zone' => null,
-            'touristSpots' => $touristSpots,
+            'touristSpots' => $this->touristSpots(),
             'zoneTypes' => self::ZONE_TYPES,
         ]);
     }
@@ -356,20 +350,7 @@ class GeofenceZoneController extends Controller
     public function store(Request $request)
     {
         $adminId = $this->requireAdmin();
-
         $data = $this->validatedZone($request);
-
-        /*
-        |--------------------------------------------------------------------------
-        | POSTGIS GEOGRAPHY POINT
-        |--------------------------------------------------------------------------
-        |
-        | ST_MakePoint uses LONGITUDE first, LATITUDE second.
-        | SRID 4326 is the existing CityPulse coordinate system.
-        |
-        | Parameter binding prevents SQL injection.
-        |
-        */
 
         try {
             DB::insert(
@@ -416,10 +397,9 @@ class GeofenceZoneController extends Controller
                 );
 
         } catch (\Throwable $e) {
-            Log::error(
-                'CityPulse geofence creation failed',
-                ['exception' => $e]
-            );
+            Log::error('CityPulse geofence creation failed', [
+                'exception' => $e,
+            ]);
 
             return back()
                 ->withInput()
@@ -434,9 +414,6 @@ class GeofenceZoneController extends Controller
     |--------------------------------------------------------------------------
     | FIND SUPPORTED ZONE
     |--------------------------------------------------------------------------
-    |
-    | Emergency zones cannot be edited here.
-    |
     */
 
     private function findZone(int $id): object
@@ -481,15 +458,10 @@ class GeofenceZoneController extends Controller
 
         $zone = $this->findZone($id);
 
-        $touristSpots = DB::table('tourist_spots')
-            ->select('tourist_id', 'name')
-            ->orderBy('name')
-            ->get();
-
         return view('admin.geofence-zones.form', [
             'mode' => 'edit',
             'zone' => $zone,
-            'touristSpots' => $touristSpots,
+            'touristSpots' => $this->touristSpots(),
             'zoneTypes' => self::ZONE_TYPES,
         ]);
     }
@@ -503,10 +475,8 @@ class GeofenceZoneController extends Controller
     public function update(Request $request, int $id)
     {
         $this->requireAdmin();
-
         $data = $this->validatedZone($request);
 
-        // Verify zone exists and is not an Emergency zone.
         $this->findZone($id);
 
         try {
@@ -560,16 +530,135 @@ class GeofenceZoneController extends Controller
                 );
 
         } catch (\Throwable $e) {
-            Log::error(
-                'CityPulse geofence update failed',
-                ['exception' => $e]
-            );
+            Log::error('CityPulse geofence update failed', [
+                'exception' => $e,
+            ]);
 
             return back()
                 ->withInput()
                 ->withErrors([
                     'zone_name' =>
                         'Unable to update this zone. Please try again.',
+                ]);
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DELETE ADMIN-CREATED GEOFENCE
+    |--------------------------------------------------------------------------
+    |
+    | Allows deletion of admin-created geofences even if
+    | they are associated with a registered tourist spot.
+    |
+    | Does not delete the tourist spot record.
+    |
+    | Protects system-created zones and zones referenced
+    | by incident reports.
+    |
+    */
+
+    public function destroy(int $id)
+    {
+        $this->requireAdmin();
+
+        $zone = DB::table('geofence_zones')
+            ->where('zone_id', $id)
+            ->whereIn('zone_type', self::ZONE_TYPES)
+            ->first([
+                'zone_id',
+                'zone_name',
+                'tourist_id',
+                'created_by',
+            ]);
+
+        if (!$zone) {
+            abort(404, 'Geofence zone not found.');
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | PROTECT ORIGINAL SYSTEM-CREATED ZONES
+        |--------------------------------------------------------------------------
+        */
+
+        if ($zone->created_by === null) {
+            return redirect()
+                ->route('admin.geofence-zones.index')
+                ->withErrors([
+                    'delete' =>
+                        'This original system-created geofence is protected and cannot be deleted.',
+                ]);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | PREVENT DELETION OF INCIDENT-LINKED ZONES
+        |--------------------------------------------------------------------------
+        */
+
+        $hasIncidentReferences = DB::table('incidents')
+            ->where('zone_id', $id)
+            ->exists();
+
+        if ($hasIncidentReferences) {
+            return redirect()
+                ->route('admin.geofence-zones.index')
+                ->withErrors([
+                    'delete' =>
+                        'This geofence cannot be deleted because incident reports reference it.',
+                ]);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | DELETE GEOFENCE ONLY
+        |--------------------------------------------------------------------------
+        */
+
+        try {
+            $deleted = DB::table('geofence_zones')
+                ->where('zone_id', $id)
+                ->whereIn('zone_type', self::ZONE_TYPES)
+                ->whereNotNull('created_by')
+                ->whereNotExists(function ($query) {
+                    $query
+                        ->selectRaw('1')
+                        ->from('incidents')
+                        ->whereColumn(
+                            'incidents.zone_id',
+                            'geofence_zones.zone_id'
+                        );
+                })
+                ->delete();
+
+            if ($deleted !== 1) {
+                return redirect()
+                    ->route('admin.geofence-zones.index')
+                    ->withErrors([
+                        'delete' =>
+                            'The geofence could not be deleted. It may be protected or referenced by another record.',
+                    ]);
+            }
+
+            return redirect()
+                ->route('admin.geofence-zones.index')
+                ->with(
+                    'success',
+                    'Geofence zone deleted successfully. The associated tourist spot was not deleted.'
+                );
+
+        } catch (\Throwable $e) {
+            Log::error('CityPulse geofence deletion failed', [
+                'zone_id' => $id,
+                'exception' => $e,
+            ]);
+
+            return redirect()
+                ->route('admin.geofence-zones.index')
+                ->withErrors([
+                    'delete' =>
+                        'Unable to delete this geofence. It may still be referenced by other records.',
                 ]);
         }
     }

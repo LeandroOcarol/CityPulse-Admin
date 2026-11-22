@@ -313,7 +313,7 @@
                     </div>
 
                     <small>
-                        JPG, JPEG, PNG, or WEBP. Maximum file size: 10 MB.
+                        Required for new spots. JPG, JPEG, PNG, or WEBP. Maximum file size: 10 MB.
                     </small>
 
                 </div>
@@ -342,27 +342,6 @@
 
                 </div>
 
-
-                <div class="spot-form-group">
-
-                    <label for="image_url">
-                        Image URL
-                    </label>
-
-                    <input
-                        id="image_url"
-                        type="url"
-                        name="image_url"
-                        value="{{ old('image_url') }}"
-                        placeholder="https://..."
-                    >
-
-                    <small id="image-url-helper">
-                        Optional. Use this if you prefer an existing online image instead of uploading a photo.
-                    </small>
-
-                </div>
-
             </div>
 
         </section>
@@ -386,156 +365,30 @@
 
         </div>
 
-    </form>
+   @push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const photoInput = document.getElementById('spot_photo');
+    const previewContainer = document.getElementById('photo-preview-container');
+    const preview = document.getElementById('photo-preview');
+    let previewUrl = null;
 
-@endsection
-
-
-@push('scripts')
-
-    <script>
-
-        document.addEventListener(
-            'DOMContentLoaded',
-            function () {
-
-                const photoInput =
-                    document.getElementById('spot_photo');
-
-                const imageUrlInput =
-                    document.getElementById('image_url');
-
-                const imageUrlHelper =
-                    document.getElementById('image-url-helper');
-
-                const previewContainer =
-                    document.getElementById(
-                        'photo-preview-container'
-                    );
-
-                const preview =
-                    document.getElementById(
-                        'photo-preview'
-                    );
-
-
-                function showPreview(source) {
-
-                    if (!source) {
-
-                        preview.src = '';
-
-                        previewContainer.hidden = true;
-
-                        return;
-
-                    }
-
-                    preview.src = source;
-
-                    previewContainer.hidden = false;
-
-                }
-
-
-                function enableImageUrl() {
-
-                    imageUrlInput.disabled = false;
-
-                    imageUrlHelper.textContent =
-                        'Optional. Use this if you prefer an existing online image instead of uploading a photo.';
-
-                }
-
-
-                function disableImageUrl() {
-
-                    imageUrlInput.value = '';
-
-                    imageUrlInput.disabled = true;
-
-                    imageUrlHelper.textContent =
-                        'Image URL is disabled because a local photo has been selected.';
-
-                }
-
-
-                photoInput.addEventListener(
-                    'change',
-                    function () {
-
-                        const file =
-                            photoInput.files[0];
-
-
-                        if (!file) {
-
-                            enableImageUrl();
-
-                            showPreview(
-                                imageUrlInput.value.trim()
-                            );
-
-                            return;
-
-                        }
-
-
-                        disableImageUrl();
-
-
-                        const reader =
-                            new FileReader();
-
-
-                        reader.onload =
-                            function (event) {
-
-                                showPreview(
-                                    event.target.result
-                                );
-
-                            };
-
-
-                        reader.readAsDataURL(file);
-
-                    }
-                );
-
-
-                imageUrlInput.addEventListener(
-                    'input',
-                    function () {
-
-                        if (
-                            photoInput.files.length > 0
-                        ) {
-                            return;
-                        }
-
-
-                        showPreview(
-                            imageUrlInput.value.trim()
-                        );
-
-                    }
-                );
-
-
-                if (
-                    imageUrlInput.value.trim() !== ''
-                ) {
-
-                    showPreview(
-                        imageUrlInput.value.trim()
-                    );
-
-                }
-
-            }
-        );
-
+    photoInput.addEventListener('change', function () {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        const file = photoInput.files[0];
+        if (!file) {
+            preview.removeAttribute('src');
+            previewContainer.hidden = true;
+            return;
+        }
+        previewUrl = URL.createObjectURL(file);
+        preview.src = previewUrl;
+        previewContainer.hidden = false;
+    });
+});
+</script>
+@endpush
     </script>
 
 @endpush

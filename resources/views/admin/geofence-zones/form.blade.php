@@ -1,280 +1,335 @@
-
 @extends('admin.layouts.app')
-
-@section('title', $mode === 'edit'
-    ? 'CityPulse | Edit Geofence Zone'
-    : 'CityPulse | Add Geofence Zone'
-)
-
+@section('title', $mode === 'edit' ? 'CityPulse | Edit Geofence Zone' : 'CityPulse | Add Geofence Zone')
 @section('body-class', 'geofence-editor-page')
 
 @push('styles')
 <style>
-    .geofence-editor-page .content {
-        padding: 24px;
-    }
+.geofence-editor-page .content {
+    padding: 24px;
+}
 
-    .zone-editor-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 15px;
-        flex-wrap: wrap;
-        margin-bottom: 22px;
-    }
+.zone-editor-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
 
-    .zone-editor-header h1 {
-        margin: 0 0 6px;
-        color: #192f22;
-        font-size: 26px;
-    }
+.zone-editor-header h1 {
+    margin: 0 0 6px;
+    color: #192f22;
+    font-size: 26px;
+}
 
-    .zone-editor-subtitle {
-        color: #708075;
-        font-size: 13px;
-        line-height: 1.6;
-    }
+.zone-editor-subtitle {
+    color: #708075;
+    font-size: 13px;
+    line-height: 1.6;
+}
 
-    .zone-editor-back {
-        color: #168442;
-        background: #fff;
-        text-decoration: none;
-        border: 1px solid #198b46;
-        border-radius: 9px;
-        padding: 10px 15px;
-        font-size: 13px;
-        font-weight: 600;
-    }
+.zone-editor-back {
+    color: #168442;
+    background: #fff;
+    text-decoration: none;
+    border: 1px solid #198b46;
+    border-radius: 9px;
+    padding: 10px 15px;
+    font-size: 13px;
+    font-weight: 600;
+}
 
-    .zone-editor-back:hover {
-        background: #edf8f0;
-    }
+.zone-editor-back:hover {
+    background: #edf8f0;
+}
 
+.zone-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+}
+
+.zone-editor-card {
+    background: #fff;
+    border: 1px solid #e2e9e3;
+    border-radius: 12px;
+    overflow: hidden;
+    min-width: 0;
+    box-shadow: 0 2px 8px rgba(0,0,0,.025);
+}
+
+.zone-editor-card-header {
+    padding: 18px;
+    border-bottom: 1px solid #edf0ee;
+}
+
+.zone-editor-card-header h2 {
+    margin: 0 0 5px;
+    font-size: 16px;
+    color: #203528;
+}
+
+.zone-editor-card-header p {
+    margin: 0;
+    color: #758378;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.zone-editor-fields {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+
+.zone-editor-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.zone-editor-field label {
+    color: #253d2b;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.zone-editor-field input,
+.zone-editor-field select,
+.zone-editor-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #dbe6dd;
+    border-radius: 9px;
+    background: #fff;
+    padding: 11px 12px;
+    color: #253e2c;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.zone-editor-field textarea {
+    min-height: 100px;
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.zone-editor-field input:focus,
+.zone-editor-field select:focus,
+.zone-editor-field textarea:focus {
+    outline: 2px solid rgba(25,139,70,.2);
+    border-color: #198b46;
+}
+
+.zone-editor-field small {
+    color: #758378;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.zone-editor-coordinates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.zone-editor-error {
+    font-size: 12px;
+    color: #c62828;
+}
+
+.zone-editor-alert {
+    padding: 13px 15px;
+    border-radius: 9px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+.zone-editor-notice {
+    padding: 13px 15px;
+    border-radius: 9px;
+    border: 1px solid #d1e6d6;
+    background: #eef7f0;
+    color: #285c3b;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 18px;
+}
+
+.zone-editor-purpose-note {
+    padding: 13px;
+    border-radius: 9px;
+    border: 1px solid #dbe6ee;
+    background: #f3f8ff;
+    color: #24486e;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.zone-editor-purpose-note.monitoring {
+    border-color: #f3dfbc;
+    background: #fffaf0;
+    color: #795219;
+}
+
+.zone-editor-purpose-note strong {
+    display: block;
+    margin-bottom: 3px;
+}
+
+.zone-editor-section-title {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: #198b46;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #edf0ee;
+}
+
+.zone-editor-coordinate-status {
+    min-height: 16px;
+    font-size: 12px;
+    color: #287447;
+    line-height: 1.5;
+}
+
+.zone-editor-coordinate-status.error {
+    color: #b42318;
+}
+
+.zone-editor-actions {
+    padding: 17px 18px;
+    border-top: 1px solid #edf0ee;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.zone-editor-save {
+    border: 1px solid #198b46;
+    background: #198b46;
+    color: #fff;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 12px 19px;
+    cursor: pointer;
+}
+
+.zone-editor-save:hover {
+    background: #13733a;
+}
+
+.zone-editor-cancel {
+    padding: 11px 16px;
+    border-radius: 9px;
+    text-decoration: none;
+    border: 1px solid #dce6df;
+    color: #425a48;
+    font-size: 13px;
+}
+
+#zoneEditorMap {
+    height: 570px;
+    background: #e9f0ed;
+    width: 100%;
+}
+
+.zone-editor-map-note {
+    padding: 15px 18px;
+    font-size: 12px;
+    color: #627266;
+    line-height: 1.7;
+    border-top: 1px solid #edf0ee;
+}
+
+.zone-editor-map-error {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    padding: 20px;
+    box-sizing: border-box;
+    color: #65776a;
+    font-size: 13px;
+}
+
+.zone-editor-hidden {
+    display: none !important;
+}
+
+@media (max-width: 1100px) {
     .zone-editor-layout {
-        display: grid;
-        grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
-        align-items: start;
-        gap: 18px;
-    }
-
-    .zone-editor-card {
-        background: #fff;
-        border: 1px solid #e2e9e3;
-        border-radius: 12px;
-        overflow: hidden;
-        min-width: 0;
-        box-shadow: 0 2px 8px rgba(0,0,0,.025);
-    }
-
-    .zone-editor-card-header {
-        padding: 18px;
-        border-bottom: 1px solid #edf0ee;
-    }
-
-    .zone-editor-card-header h2 {
-        margin: 0 0 5px;
-        font-size: 16px;
-        color: #203528;
-    }
-
-    .zone-editor-card-header p {
-        margin: 0;
-        color: #758378;
-        font-size: 12px;
-        line-height: 1.6;
-    }
-
-    .zone-editor-fields {
-        padding: 18px;
-        display: flex;
-        flex-direction: column;
-        gap: 17px;
-    }
-
-    .zone-editor-field {
-        display: flex;
-        flex-direction: column;
-        gap: 7px;
-    }
-
-    .zone-editor-field label {
-        color: #253d2b;
-        font-weight: 700;
-        font-size: 12px;
-    }
-
-    .zone-editor-field input,
-    .zone-editor-field select,
-    .zone-editor-field textarea {
-        box-sizing: border-box;
-        width: 100%;
-        min-width: 0;
-        border: 1px solid #dbe6dd;
-        border-radius: 9px;
-        background: #fff;
-        padding: 11px 12px;
-        color: #253e2c;
-        font-family: inherit;
-        font-size: 13px;
-    }
-
-    .zone-editor-field textarea {
-        min-height: 100px;
-        resize: vertical;
-        line-height: 1.6;
-    }
-
-    .zone-editor-field input:focus,
-    .zone-editor-field select:focus,
-    .zone-editor-field textarea:focus {
-        outline: 2px solid rgba(25, 139, 70, .2);
-        border-color: #198b46;
-    }
-
-    .zone-editor-field small {
-        color: #758378;
-        font-size: 11px;
-        line-height: 1.5;
-    }
-
-    .zone-editor-coordinates {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-    }
-
-    .zone-editor-error {
-        font-size: 12px;
-        color: #c62828;
-    }
-
-    .zone-editor-alert {
-        padding: 13px 15px;
-        border-radius: 9px;
-        border: 1px solid #fecaca;
-        background: #fef2f2;
-        color: #991b1b;
-        font-size: 12px;
-        line-height: 1.6;
-        margin-bottom: 18px;
-    }
-
-    .zone-editor-notice {
-        padding: 13px 15px;
-        border-radius: 9px;
-        border: 1px solid #d1e6d6;
-        background: #eef7f0;
-        color: #285c3b;
-        font-size: 12px;
-        line-height: 1.7;
-        margin-bottom: 18px;
-    }
-
-    .zone-editor-actions {
-        padding: 17px 18px;
-        border-top: 1px solid #edf0ee;
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 10px;
-        flex-wrap: wrap;
-    }
-
-    .zone-editor-save {
-        border: 1px solid #198b46;
-        background: #198b46;
-        color: #fff;
-        border-radius: 9px;
-        font-size: 13px;
-        font-weight: 700;
-        padding: 12px 19px;
-        cursor: pointer;
-    }
-
-    .zone-editor-save:hover {
-        background: #13733a;
-    }
-
-    .zone-editor-cancel {
-        padding: 11px 16px;
-        border-radius: 9px;
-        text-decoration: none;
-        border: 1px solid #dce6df;
-        color: #425a48;
-        font-size: 13px;
+        grid-template-columns: 1fr;
     }
 
     #zoneEditorMap {
-        height: 570px;
-        background: #e9f0ed;
-        width: 100%;
+        height: 450px;
+    }
+}
+
+@media (max-width: 700px) {
+    .geofence-editor-page .content {
+        padding: 14px;
     }
 
-    .zone-editor-map-note {
-        padding: 15px 18px;
-        font-size: 12px;
-        color: #627266;
-        line-height: 1.7;
-        border-top: 1px solid #edf0ee;
+    .zone-editor-coordinates {
+        grid-template-columns: 1fr;
     }
 
-    .zone-editor-map-error {
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
+    #zoneEditorMap {
+        height: 350px;
+    }
+
+    .zone-editor-actions {
+        justify-content: stretch;
+    }
+
+    .zone-editor-actions > * {
+        flex: 1;
         text-align: center;
-        padding: 20px;
-        box-sizing: border-box;
-        color: #65776a;
-        font-size: 13px;
     }
-
-    @media (max-width: 1100px) {
-        .zone-editor-layout {
-            grid-template-columns: 1fr;
-        }
-
-        #zoneEditorMap {
-            height: 450px;
-        }
-    }
-
-    @media (max-width: 700px) {
-        .geofence-editor-page .content {
-            padding: 14px;
-        }
-
-        .zone-editor-coordinates {
-            grid-template-columns: 1fr;
-        }
-
-        #zoneEditorMap {
-            height: 350px;
-        }
-
-        .zone-editor-actions {
-            justify-content: stretch;
-        }
-
-        .zone-editor-actions > * {
-            flex: 1;
-            text-align: center;
-        }
-    }
+}
 </style>
 @endpush
 
 @section('content')
-
 @php
     $isEditing = $mode === 'edit';
 
-    $zoneName = old('zone_name', $zone->zone_name ?? '');
+    $zoneName = old(
+        'zone_name',
+        $zone->zone_name ?? ''
+    );
 
-    $zoneType = old('zone_type', $zone->zone_type ?? 'Safe');
+    $existingZoneType = old(
+        'zone_type',
+        $zone->zone_type ?? 'Tourist'
+    );
+
+    $zonePurpose = $existingZoneType === 'Tourist'
+        ? 'tourist'
+        : 'monitoring';
+
+    $monitoringClassification = in_array(
+        $existingZoneType,
+        ['Safe', 'Medium Risk', 'High Risk'],
+        true
+    ) ? $existingZoneType : 'Medium Risk';
 
     $latitude = old(
         'latitude',
@@ -302,18 +357,15 @@
     );
 @endphp
 
-<!-- PAGE HEADER -->
-
 <div class="zone-editor-header">
-
     <div>
         <h1>
             {{ $isEditing ? 'Edit Geofence Zone' : 'Add Geofence Zone' }}
         </h1>
 
         <div class="zone-editor-subtitle">
-            Configure a geographic boundary, classification,
-            radius, and safety message for CityPulse.
+            Manage landmark notifications and
+            separately configured safety monitoring areas.
         </div>
     </div>
 
@@ -323,14 +375,13 @@
     >
         Back to Geofence Zones
     </a>
-
 </div>
 
 <div class="zone-editor-notice">
-    Changes are saved to the shared CityPulse geofence
-    table. The Android-facing database view reflects
-    updates automatically, but the Tourist App must
-    reload its zone data to display those changes.
+    Selecting an associated tourist spot automatically
+    fills the coordinates and moves the geofence preview
+    to that destination. You can still adjust the center
+    manually before saving.
 </div>
 
 @if ($errors->any())
@@ -351,36 +402,89 @@
         ? route('admin.geofence-zones.update', $zone->zone_id)
         : route('admin.geofence-zones.store') }}"
 >
-
     @csrf
 
     @if ($isEditing)
         @method('PUT')
     @endif
 
+    <input
+        type="hidden"
+        name="zone_type"
+        id="zone_type"
+        value="{{ $existingZoneType }}"
+    >
+
     <div class="zone-editor-layout">
-
-        <!-- ZONE DETAILS -->
-
         <section class="zone-editor-card">
-
             <div class="zone-editor-card-header">
-
-                <h2>
-                    Zone Configuration
-                </h2>
+                <h2>Zone Configuration</h2>
 
                 <p>
-                    Fill in the required information.
-                    You can click the map to select the zone center.
+                    Choose the geofence's purpose,
+                    location, radius, and notification.
                 </p>
-
             </div>
 
             <div class="zone-editor-fields">
+                <div class="zone-editor-section-title">
+                    Zone Purpose
+                </div>
 
                 <div class="zone-editor-field">
+                    <label for="zone_purpose">
+                        Geofence Purpose *
+                    </label>
 
+                    <select id="zone_purpose" required>
+                        <option
+                            value="tourist"
+                            {{ $zonePurpose === 'tourist' ? 'selected' : '' }}
+                        >
+                            Tourist Landmark Zone
+                        </option>
+
+                        <option
+                            value="monitoring"
+                            {{ $zonePurpose === 'monitoring' ? 'selected' : '' }}
+                        >
+                            Safety Monitoring Zone
+                        </option>
+                    </select>
+
+                    <small>
+                        Landmark zones provide tourist information.
+                        Monitoring zones provide safety notifications.
+                    </small>
+                </div>
+
+                <div
+                    id="touristPurposeNote"
+                    class="zone-editor-purpose-note"
+                >
+                    <strong>Tourist Landmark Zone</strong>
+
+                    Blue boundaries identify tourist landmarks.
+                    They do not mean the location is safe
+                    or dangerous.
+                </div>
+
+                <div
+                    id="monitoringPurposeNote"
+                    class="zone-editor-purpose-note monitoring zone-editor-hidden"
+                >
+                    <strong>Safety Monitoring Zone</strong>
+
+                    Used for location-based safety notifications.
+                    Monitoring classifications configured here
+                    are not automatically generated AI predictions.
+                </div>
+
+                <div class="zone-editor-section-title">
+                    Zone Details
+                </div>
+
+                <div class="zone-editor-field">
                     <label for="zone_name">
                         Zone Name *
                     </label>
@@ -399,44 +503,14 @@
                             {{ $message }}
                         </span>
                     @enderror
-
                 </div>
 
-                <div class="zone-editor-field">
-
-                    <label for="zone_type">
-                        Zone Classification *
-                    </label>
-
-                    <select
-                        name="zone_type"
-                        id="zone_type"
-                        required
-                    >
-                        @foreach ($zoneTypes as $type)
-
-                            <option
-                                value="{{ $type }}"
-                                {{ $zoneType === $type ? 'selected' : '' }}
-                            >
-                                {{ $type }}
-                            </option>
-
-                        @endforeach
-                    </select>
-
-                    <small>
-                        Classifications are configured zone
-                        labels, not automatically generated
-                        Random Forest predictions.
-                    </small>
-
-                </div>
-
-                <div class="zone-editor-field">
-
+                <div
+                    class="zone-editor-field"
+                    id="touristSpotField"
+                >
                     <label for="tourist_id">
-                        Associated Tourist Spot
+                        Associated Tourist Spot (Optional)
                     </label>
 
                     <select
@@ -448,32 +522,75 @@
                         </option>
 
                         @foreach ($touristSpots as $spot)
-
                             <option
-                                value="{{ $spot->tourist_id }}"
-                                {{ (string) $touristId ===
-                                    (string) $spot->tourist_id
-                                    ? 'selected'
-                                    : '' }}
+                                value="{{ $spot['tourist_id'] }}"
+                                {{ (string) $touristId === (string) $spot['tourist_id'] ? 'selected' : '' }}
                             >
-                                {{ $spot->name }}
+                                {{ $spot['name'] }}
                             </option>
-
                         @endforeach
-
                     </select>
 
                     <small>
-                        Optional. Select a tourist spot if this
-                        geofence is associated with a destination.
+                        Select the exact destination this
+                        geofence belongs to. Its saved coordinates
+                        will automatically fill the latitude
+                        and longitude fields.
+                        Leave blank for an independent geofence.
                     </small>
 
+                    <div
+                        id="touristCoordinateStatus"
+                        class="zone-editor-coordinate-status"
+                        role="status"
+                        aria-live="polite"
+                    ></div>
+                </div>
+
+                <div
+                    class="zone-editor-field zone-editor-hidden"
+                    id="monitoringClassificationField"
+                >
+                    <label for="monitoring_classification">
+                        Monitoring Classification *
+                    </label>
+
+                    <select id="monitoring_classification">
+                        <option
+                            value="Safe"
+                            {{ $monitoringClassification === 'Safe' ? 'selected' : '' }}
+                        >
+                            Safe / Low-Risk Monitoring
+                        </option>
+
+                        <option
+                            value="Medium Risk"
+                            {{ $monitoringClassification === 'Medium Risk' ? 'selected' : '' }}
+                        >
+                            Medium Risk
+                        </option>
+
+                        <option
+                            value="High Risk"
+                            {{ $monitoringClassification === 'High Risk' ? 'selected' : '' }}
+                        >
+                            High Risk
+                        </option>
+                    </select>
+
+                    <small>
+                        This is an administrator-configured
+                        classification, not a Random Forest
+                        prediction. Use relevant safety information.
+                    </small>
+                </div>
+
+                <div class="zone-editor-section-title">
+                    Geographic Boundary
                 </div>
 
                 <div class="zone-editor-coordinates">
-
                     <div class="zone-editor-field">
-
                         <label for="latitude">
                             Latitude *
                         </label>
@@ -489,10 +606,14 @@
                             required
                         >
 
+                        @error('latitude')
+                            <span class="zone-editor-error">
+                                {{ $message }}
+                            </span>
+                        @enderror
                     </div>
 
                     <div class="zone-editor-field">
-
                         <label for="longitude">
                             Longitude *
                         </label>
@@ -508,22 +629,25 @@
                             required
                         >
 
+                        @error('longitude')
+                            <span class="zone-editor-error">
+                                {{ $message }}
+                            </span>
+                        @enderror
                     </div>
-
                 </div>
 
                 <div class="zone-editor-field">
-
                     <small>
-                        Click the map to select coordinates,
-                        or enter latitude and longitude manually.
-                        Both values use WGS 84 / SRID 4326.
+                        The coordinates update when you
+                        select an associated tourist spot.
+                        You can also click the map or enter
+                        coordinates manually.
+                        Coordinates use WGS 84 / SRID 4326.
                     </small>
-
                 </div>
 
                 <div class="zone-editor-field">
-
                     <label for="radius_meters">
                         Radius (meters) *
                     </label>
@@ -540,16 +664,28 @@
                     >
 
                     <small>
-                        The circular boundary will be previewed
-                        on the map. Allowed range: 1–50,000 meters.
+                        The circular boundary is previewed
+                        on the map. Allowed range:
+                        1–50,000 meters.
                     </small>
 
+                    @error('radius_meters')
+                        <span class="zone-editor-error">
+                            {{ $message }}
+                        </span>
+                    @enderror
+                </div>
+
+                <div class="zone-editor-section-title">
+                    Geofence Notification
                 </div>
 
                 <div class="zone-editor-field">
-
-                    <label for="alert_message">
-                        Safety / Zone Alert Message *
+                    <label
+                        for="alert_message"
+                        id="alertMessageLabel"
+                    >
+                        Landmark Notification Message *
                     </label>
 
                     <textarea
@@ -559,18 +695,20 @@
                         required
                     >{{ $alertMessage }}</textarea>
 
-                    <small>
-                        This message is stored with the zone
-                        and may be displayed by supported
-                        tourist geofence features.
+                    <small id="alertMessageHelp">
+                        Enter a landmark information message.
+                        Predictive safety warnings are separate.
                     </small>
 
+                    @error('alert_message')
+                        <span class="zone-editor-error">
+                            {{ $message }}
+                        </span>
+                    @enderror
                 </div>
-
             </div>
 
             <div class="zone-editor-actions">
-
                 <a
                     class="zone-editor-cancel"
                     href="{{ route('admin.geofence-zones.index') }}"
@@ -582,52 +720,40 @@
                     type="submit"
                     class="zone-editor-save"
                 >
-                    {{ $isEditing
-                        ? 'Save Changes'
-                        : 'Create Zone' }}
+                    {{ $isEditing ? 'Save Changes' : 'Create Zone' }}
                 </button>
-
             </div>
-
         </section>
 
-
-        <!-- GOOGLE MAP EDITOR -->
-
         <section class="zone-editor-card">
-
             <div class="zone-editor-card-header">
-
-                <h2>
-                    Geofence Map Preview
-                </h2>
+                <h2>Geofence Map Preview</h2>
 
                 <p>
-                    Click anywhere on the map to move the
-                    zone center. Adjust the radius to preview
-                    the circular boundary.
+                    Selecting a tourist spot centers the
+                    map on that destination. You can click
+                    elsewhere to adjust the zone center.
                 </p>
-
             </div>
 
             <div id="zoneEditorMap"></div>
 
             <div class="zone-editor-map-note">
+                <strong>Map Legend:</strong>
+                Blue = Tourist Landmark;
+                Green = Safe Monitoring;
+                Amber = Medium Risk Monitoring;
+                Red = High Risk Monitoring.
 
-                Green = Safe, Amber = Medium Risk,
-                Red = High Risk, and Blue = Tourist.
-
-                The preview does not change the Supabase
-                database until you save the form.
-
+                <p>
+                    Map boundaries are previews.
+                    Coordinates and radius are saved
+                    only when you submit the form.
+                </p>
             </div>
-
         </section>
-
     </div>
-
 </form>
-
 @endsection
 
 @push('scripts')
@@ -635,42 +761,163 @@
 (function () {
     'use strict';
 
-    const latitudeInput = document.getElementById('latitude');
-    const longitudeInput = document.getElementById('longitude');
-    const radiusInput = document.getElementById('radius_meters');
+    /*
+    |--------------------------------------------------------------------------
+    | TOURIST SPOT COORDINATES FROM SUPABASE
+    |--------------------------------------------------------------------------
+    */
+
+    const touristSpots = @json($touristSpots);
+
+    const form = document.getElementById('zoneEditorForm');
+    const purposeInput = document.getElementById('zone_purpose');
     const typeInput = document.getElementById('zone_type');
-    const mapElement = document.getElementById('zoneEditorMap');
+
+    const touristInput = document.getElementById('tourist_id');
+
+    const monitoringInput =
+        document.getElementById('monitoring_classification');
+
+    const touristField =
+        document.getElementById('touristSpotField');
+
+    const monitoringField =
+        document.getElementById('monitoringClassificationField');
+
+    const touristNote =
+        document.getElementById('touristPurposeNote');
+
+    const monitoringNote =
+        document.getElementById('monitoringPurposeNote');
+
+    const alertLabel =
+        document.getElementById('alertMessageLabel');
+
+    const alertHelp =
+        document.getElementById('alertMessageHelp');
+
+    const coordinateStatus =
+        document.getElementById('touristCoordinateStatus');
+
+    const latitudeInput =
+        document.getElementById('latitude');
+
+    const longitudeInput =
+        document.getElementById('longitude');
+
+    const radiusInput =
+        document.getElementById('radius_meters');
+
+    const mapElement =
+        document.getElementById('zoneEditorMap');
 
     const colors = {
+        'Tourist': '#2563EB',
         'Safe': '#1B8E3E',
         'Medium Risk': '#F59E0B',
-        'High Risk': '#D32F2F',
-        'Tourist': '#2563EB'
+        'High Risk': '#D32F2F'
     };
 
     let map = null;
     let circle = null;
     let marker = null;
-    let markerLibrary = null;
+
+    /*
+    |--------------------------------------------------------------------------
+    | ZONE PURPOSE
+    |--------------------------------------------------------------------------
+    */
+
+    function isTouristZone() {
+        return purposeInput.value === 'tourist';
+    }
+
+    function updateZonePurpose() {
+        const tourist = isTouristZone();
+
+        touristField.classList.toggle(
+            'zone-editor-hidden',
+            !tourist
+        );
+
+        monitoringField.classList.toggle(
+            'zone-editor-hidden',
+            tourist
+        );
+
+        touristNote.classList.toggle(
+            'zone-editor-hidden',
+            !tourist
+        );
+
+        monitoringNote.classList.toggle(
+            'zone-editor-hidden',
+            tourist
+        );
+
+        touristInput.required = false;
+        touristInput.disabled = !tourist;
+
+        monitoringInput.required = !tourist;
+        monitoringInput.disabled = tourist;
+
+        if (tourist) {
+            typeInput.value = 'Tourist';
+
+            alertLabel.textContent =
+                'Landmark Notification Message *';
+
+            alertHelp.textContent =
+                'Enter a historical or destination message. Predictive risk warnings are handled separately.';
+        } else {
+            typeInput.value = monitoringInput.value;
+
+            alertLabel.textContent =
+                'Safety Monitoring Message *';
+
+            alertHelp.textContent =
+                'Enter a clear safety notification supported by relevant information.';
+        }
+
+        refreshPreview(false);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDATION HELPERS
+    |--------------------------------------------------------------------------
+    */
+
+    function isValidCoordinates(lat, lng) {
+        return (
+            Number.isFinite(lat) &&
+            Number.isFinite(lng) &&
+            lat >= -90 &&
+            lat <= 90 &&
+            lng >= -180 &&
+            lng <= 180
+        );
+    }
 
     function getValidCenter() {
-        const lat = Number(latitudeInput.value);
-        const lng = Number(longitudeInput.value);
-
         if (
             latitudeInput.value === '' ||
-            longitudeInput.value === '' ||
-            !Number.isFinite(lat) ||
-            !Number.isFinite(lng) ||
-            lat < -90 ||
-            lat > 90 ||
-            lng < -180 ||
-            lng > 180
+            longitudeInput.value === ''
         ) {
             return null;
         }
 
-        return { lat: lat, lng: lng };
+        const lat = Number(latitudeInput.value);
+        const lng = Number(longitudeInput.value);
+
+        if (!isValidCoordinates(lat, lng)) {
+            return null;
+        }
+
+        return {
+            lat: lat,
+            lng: lng
+        };
     }
 
     function getValidRadius() {
@@ -682,6 +929,12 @@
             radius <= 50000
         ) ? radius : null;
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | MAP PREVIEW
+    |--------------------------------------------------------------------------
+    */
 
     function refreshPreview(recenter) {
         if (!map || !circle) {
@@ -701,7 +954,8 @@
             return;
         }
 
-        const color = colors[typeInput.value] || '#64748B';
+        const color =
+            colors[typeInput.value] || '#64748B';
 
         circle.setVisible(true);
         circle.setCenter(center);
@@ -720,6 +974,133 @@
             map.panTo(center);
         }
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | AUTO-FILL SELECTED TOURIST SPOT COORDINATES
+    |--------------------------------------------------------------------------
+    */
+
+    function fillTouristSpotCoordinates() {
+        coordinateStatus.textContent = '';
+        coordinateStatus.classList.remove('error');
+
+        const selectedId = touristInput.value;
+
+        if (!selectedId) {
+            return;
+        }
+
+        const spot = touristSpots.find(function (item) {
+            return String(item.tourist_id) ===
+                String(selectedId);
+        });
+
+        if (!spot) {
+            coordinateStatus.textContent =
+                'The selected tourist spot could not be found.';
+
+            coordinateStatus.classList.add('error');
+            return;
+        }
+
+        if (
+            spot.latitude === null ||
+            spot.longitude === null
+        ) {
+            coordinateStatus.textContent =
+                'This tourist spot has no saved coordinates. Please select its position manually on the map.';
+
+            coordinateStatus.classList.add('error');
+            return;
+        }
+
+        const lat = Number(spot.latitude);
+        const lng = Number(spot.longitude);
+
+        if (!isValidCoordinates(lat, lng)) {
+            coordinateStatus.textContent =
+                'This tourist spot has invalid saved coordinates. Please select its position manually.';
+
+            coordinateStatus.classList.add('error');
+            return;
+        }
+
+        latitudeInput.value = String(lat);
+        longitudeInput.value = String(lng);
+
+        coordinateStatus.textContent =
+            'Coordinates loaded from ' + spot.name + '.';
+
+        refreshPreview(true);
+
+        if (map) {
+            map.panTo({
+                lat: lat,
+                lng: lng
+            });
+
+            if (map.getZoom() < 15) {
+                map.setZoom(15);
+            }
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORM EVENT HANDLERS
+    |--------------------------------------------------------------------------
+    */
+
+    purposeInput.addEventListener(
+        'change',
+        updateZonePurpose
+    );
+
+    monitoringInput.addEventListener(
+        'change',
+        updateZonePurpose
+    );
+
+    touristInput.addEventListener(
+        'change',
+        fillTouristSpotCoordinates
+    );
+
+    latitudeInput.addEventListener(
+        'input',
+        function () {
+            refreshPreview(true);
+        }
+    );
+
+    longitudeInput.addEventListener(
+        'input',
+        function () {
+            refreshPreview(true);
+        }
+    );
+
+    radiusInput.addEventListener(
+        'input',
+        function () {
+            refreshPreview(false);
+        }
+    );
+
+    form.addEventListener('submit', function () {
+        updateZonePurpose();
+    });
+
+    // Do not overwrite an existing edited zone's
+    // saved center when the page first loads.
+    updateZonePurpose();
+
+    /*
+    |--------------------------------------------------------------------------
+    | GOOGLE MAPS INITIALIZATION
+    |--------------------------------------------------------------------------
+    */
 
     window.initZoneEditorMap = async function () {
         if (!mapElement) {
@@ -747,14 +1128,17 @@
                 gestureHandling: 'greedy'
             });
 
+            const color =
+                colors[typeInput.value] || '#64748B';
+
             circle = new Circle({
                 map: map,
                 center: center,
                 radius: getValidRadius() || 300,
-                strokeColor: colors[typeInput.value] || '#64748B',
+                strokeColor: color,
                 strokeOpacity: .9,
                 strokeWeight: 2,
-                fillColor: colors[typeInput.value] || '#64748B',
+                fillColor: color,
                 fillOpacity: .17,
                 editable: false,
                 draggable: false
@@ -763,9 +1147,7 @@
             const { AdvancedMarkerElement } =
                 await google.maps.importLibrary('marker');
 
-            markerLibrary = AdvancedMarkerElement;
-
-            marker = new markerLibrary({
+            marker = new AdvancedMarkerElement({
                 map: map,
                 position: center
             });
@@ -781,44 +1163,31 @@
                 longitudeInput.value =
                     event.latLng.lng().toFixed(7);
 
+                coordinateStatus.textContent =
+                    'Coordinates adjusted manually on the map.';
+
+                coordinateStatus.classList.remove('error');
+
                 refreshPreview(false);
             });
-
-            latitudeInput.addEventListener(
-                'input',
-                function () {
-                    refreshPreview(true);
-                }
-            );
-
-            longitudeInput.addEventListener(
-                'input',
-                function () {
-                    refreshPreview(true);
-                }
-            );
-
-            radiusInput.addEventListener(
-                'input',
-                function () {
-                    refreshPreview(false);
-                }
-            );
-
-            typeInput.addEventListener(
-                'change',
-                function () {
-                    refreshPreview(false);
-                }
-            );
 
             refreshPreview(false);
 
         } catch (error) {
-            console.error('CityPulse Geofence Editor:', error);
+            console.error(
+                'CityPulse Geofence Editor:',
+                error
+            );
+
             window.showZoneEditorMapError();
         }
     };
+
+    /*
+    |--------------------------------------------------------------------------
+    | MAP ERROR HANDLING
+    |--------------------------------------------------------------------------
+    */
 
     window.showZoneEditorMapError = function () {
         if (!mapElement) {
@@ -831,7 +1200,8 @@
         box.className = 'zone-editor-map-error';
 
         const heading = document.createElement('strong');
-        heading.textContent = 'Google Maps could not be loaded.';
+        heading.textContent =
+            'Google Maps could not be loaded.';
 
         const details = document.createElement('span');
         details.textContent =
@@ -840,7 +1210,6 @@
         box.append(heading, details);
         mapElement.appendChild(box);
     };
-
 })();
 </script>
 

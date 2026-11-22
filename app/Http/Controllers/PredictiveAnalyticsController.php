@@ -143,14 +143,21 @@ class PredictiveAnalyticsController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | 4. Load July 2026 Barangay Risk Predictions
+        | 4. Load the Latest Valid Barangay Risk Prediction Export
+        |--------------------------------------------------------------------------
+        |
+        | Do not bind the dashboard to a calendar month. The export itself
+        | declares the prediction period, and the latest valid export is used.
+        | This keeps the dashboard honest when a newer inference is unavailable.
         |--------------------------------------------------------------------------
         */
 
-        $predictionPath = $directory .
-            '/CityPulse_July_2026_barangay_risk_predictions.csv';
+        [$predictionPath, $predictionRows] =
+            $this->findLatestPredictionExport($directory);
 
-        $predictionRows = $this->readCsv($predictionPath);
+        $predictionSourceFile = $predictionPath !== null
+            ? basename($predictionPath)
+            : null;
 
         $predictions = [];
 
@@ -182,11 +189,6 @@ class PredictiveAnalyticsController extends Controller
                 !array_key_exists($riskLevel, $riskDistribution) ||
                 !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $predictionMonth)
             ) {
-                continue;
-            }
-
-            // This recovered export is specifically for July 2026.
-            if ($predictionMonth !== '2026-07') {
                 continue;
             }
 
@@ -333,7 +335,7 @@ class PredictiveAnalyticsController extends Controller
                 && is_readable($confusionPath)
                 && count($confusionMatrix) > 0,
 
-            'predictions' => is_file($predictionPath)
+            'predictions' => $predictionPath !== null
                 && is_readable($predictionPath)
                 && $predictedBarangays > 0,
         ];
@@ -368,12 +370,79 @@ class PredictiveAnalyticsController extends Controller
             'predictions' => $predictions,
             'predictedBarangays' => $predictedBarangays,
             'predictionMonth' => $predictionMonth,
+            'predictionSourceFile' => $predictionSourceFile,
             'riskDistribution' => $riskDistribution,
             'riskPercentages' => $riskPercentages,
             'averageConfidence' => $averageConfidence,
 
             'fileStatus' => $fileStatus,
         ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Find Latest Valid Prediction Export
+    |--------------------------------------------------------------------------
+    */
+
+    private function findLatestPredictionExport(string $directory): array
+    {
+        $paths = glob(
+            $directory . '/*_barangay_risk_predictions.csv'
+        );
+
+        if ($paths === false) {
+            return [null, []];
+        }
+
+        $latestPath = null;
+        $latestMonth = null;
+        $latestRows = [];
+
+        foreach ($paths as $path) {
+            $rows = $this->readCsv($path);
+
+            if ($rows === []) {
+                continue;
+            }
+
+            $months = [];
+
+            foreach ($rows as $row) {
+                $month = trim(
+                    (string) ($row['prediction_for_month'] ?? '')
+                );
+
+                $risk = ucfirst(strtolower(trim(
+                    (string) ($row['predicted_risk_level'] ?? '')
+                )));
+
+                if (
+                    $month === '' ||
+                    !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) ||
+                    !in_array($risk, ['Low', 'Medium', 'High'], true)
+                ) {
+                    $months = [];
+                    break;
+                }
+
+                $months[$month] = true;
+            }
+
+            if (count($months) !== 1) {
+                continue;
+            }
+
+            $month = array_key_first($months);
+
+            if ($latestMonth === null || $month > $latestMonth) {
+                $latestPath = $path;
+                $latestMonth = $month;
+                $latestRows = $rows;
+            }
+        }
+
+        return [$latestPath, $latestRows];
     }
 
     /*

@@ -1,21 +1,40 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class IncidentReportController extends Controller
 {
     private const INCIDENT_IMAGE_BUCKET = 'incident-images';
-
     private const INCIDENT_IMAGE_MAX_BYTES = 8388608;
 
     /*
     |--------------------------------------------------------------------------
-    | Incident Reports Directory
+    | ADMIN ACCESS
+    |--------------------------------------------------------------------------
+    */
+
+    private function requireAdmin(): void
+    {
+        $admin = session('admin_user', []);
+
+        if (
+            !is_array($admin) ||
+            strtolower((string) ($admin['role'] ?? '')) !== 'admin' ||
+            !is_string($admin['id'] ?? null) ||
+            !Str::isUuid($admin['id'])
+        ) {
+            abort(403, 'Administrator access required.');
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | INCIDENT REPORTS DIRECTORY
     |--------------------------------------------------------------------------
     */
 
@@ -25,9 +44,9 @@ class IncidentReportController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $search = trim($request->get('search', ''));
-        $status = trim($request->get('status', 'all'));
-        $type = trim($request->get('type', 'all'));
+        $search = trim((string) $request->get('search', ''));
+        $status = trim((string) $request->get('status', 'all'));
+        $type = trim((string) $request->get('type', 'all'));
 
         $query = DB::table('incidents as i')
             ->leftJoin(
@@ -84,13 +103,15 @@ class IncidentReportController extends Controller
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
-                $q->where('i.title', 'ilike', '%' . $search . '%')
-                    ->orWhere('i.description', 'ilike', '%' . $search . '%')
-                    ->orWhere('it.incident_name', 'ilike', '%' . $search . '%')
-                    ->orWhere('i.other_type', 'ilike', '%' . $search . '%')
-                    ->orWhere('p.first_name', 'ilike', '%' . $search . '%')
-                    ->orWhere('p.last_name', 'ilike', '%' . $search . '%')
-                    ->orWhere('au.email', 'ilike', '%' . $search . '%');
+                $term = '%' . $search . '%';
+
+                $q->where('i.title', 'ilike', $term)
+                    ->orWhere('i.description', 'ilike', $term)
+                    ->orWhere('it.incident_name', 'ilike', $term)
+                    ->orWhere('i.other_type', 'ilike', $term)
+                    ->orWhere('p.first_name', 'ilike', $term)
+                    ->orWhere('p.last_name', 'ilike', $term)
+                    ->orWhere('au.email', 'ilike', $term);
             });
         }
 
@@ -107,11 +128,12 @@ class IncidentReportController extends Controller
             ->paginate(8)
             ->withQueryString();
 
-        $totalIncidents = DB::table('incidents')->count();
-
-        $pendingIncidents = DB::table('incidents')
-            ->where('status', 'Pending')
-            ->count();
+        $statistics = DB::table('incidents')
+            ->selectRaw('COUNT(*) AS total_incidents')
+            ->selectRaw(
+                "COUNT(*) FILTER (WHERE status = 'Pending') AS pending_incidents"
+            )
+            ->first();
 
         $incidentTypes = DB::table('incident_types')
             ->orderBy('incident_name')
@@ -119,8 +141,8 @@ class IncidentReportController extends Controller
 
         return view('admin.incident-reports.index', [
             'incidents' => $incidents,
-            'totalIncidents' => $totalIncidents,
-            'pendingIncidents' => $pendingIncidents,
+            'totalIncidents' => (int) ($statistics->total_incidents ?? 0),
+            'pendingIncidents' => (int) ($statistics->pending_incidents ?? 0),
             'incidentTypes' => $incidentTypes,
             'search' => $search,
             'status' => $status,
@@ -130,7 +152,7 @@ class IncidentReportController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Incident Report Details
+    | INCIDENT DETAILS
     |--------------------------------------------------------------------------
     */
 
@@ -151,24 +173,20 @@ class IncidentReportController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Private Incident Image
+    | PRIVATE INCIDENT IMAGE PROXY
     |--------------------------------------------------------------------------
+    |
+    | The browser requests this Laravel endpoint.
+    | Laravel verifies the administrator session.
+    |
+    | The Supabase service role key remains on the server.
+    | It is never included in HTML or returned to the browser.
+    |
     */
 
     public function image($id)
     {
-        if (!session()->has('admin_user')) {
-            return redirect()->route('admin.login');
-        }
-
-        $admin = session('admin_user');
-
-        if (
-            !is_array($admin) ||
-            strtolower((string) ($admin['role'] ?? '')) !== 'admin'
-        ) {
-            abort(403);
-        }
+        $this->requireAdmin();
 
         $incident = DB::table('incidents')
             ->where('incident_id', $id)
@@ -178,69 +196,83 @@ class IncidentReportController extends Controller
 
         $objectKey = $incident->image_url ?? null;
 
-        if ($objectKey === null || $objectKey === '') {
+        if (!is_string($objectKey) || $objectKey === '') {
             abort(404);
         }
 
         if (!$this->isValidIncidentImageKey($objectKey)) {
-            Log::warning('Incident image proxy: invalid storage key', [
-                'incident_id' => $id,
-            ]);
+            Log::warning(
+                'Incident image proxy: invalid storage key',
+                ['incident_id' => $id]
+            );
 
             abort(422);
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | SERVER-ONLY SUPABASE CREDENTIALS
+        |--------------------------------------------------------------------------
+        */
+
         $supabaseUrl = rtrim(
-            (string) config('services.supabase.url'),
+            (string) config('services.supabase.url', ''),
             '/'
         );
 
-        $supabaseKey = (string) config('services.supabase.key');
+        $serviceRoleKey = trim(
+            (string) config(
+                'services.supabase.service_role_key',
+                ''
+            )
+        );
 
-        $accessToken = (string) session('supabase_access_token');
-
-        if (
-            $supabaseUrl === '' ||
-            $supabaseKey === '' ||
-            $accessToken === ''
-        ) {
-            Log::warning(
-                'Incident image proxy: missing configuration or session',
+        if ($supabaseUrl === '' || $serviceRoleKey === '') {
+            Log::error(
+                'Incident image proxy: service role configuration missing',
                 [
                     'incident_id' => $id,
                     'has_supabase_url' => $supabaseUrl !== '',
-                    'has_supabase_key' => $supabaseKey !== '',
-                    'has_access_token' => $accessToken !== '',
+                    'has_service_role_key' => $serviceRoleKey !== '',
                 ]
             );
 
-            return $this->privateImageError(502);
+            return $this->privateImageError(503);
         }
 
         /*
         |--------------------------------------------------------------------------
-        | Supabase Authenticated Storage URL
+        | BUILD PRIVATE STORAGE OBJECT URL
         |--------------------------------------------------------------------------
         */
 
+        $encodedObjectKey = collect(
+            explode('/', $objectKey)
+        )
+            ->map(function ($segment) {
+                return rawurlencode($segment);
+            })
+            ->implode('/');
+
         $objectUrl = $supabaseUrl .
             '/storage/v1/object/authenticated/' .
-            rawurlencode(self::INCIDENT_IMAGE_BUCKET) . '/' .
-            collect(explode('/', $objectKey))
-                ->map(fn (string $segment) => rawurlencode($segment))
-                ->implode('/');
+            rawurlencode(self::INCIDENT_IMAGE_BUCKET) .
+            '/' .
+            $encodedObjectKey;
 
         /*
         |--------------------------------------------------------------------------
-        | Request Image From Supabase
+        | DOWNLOAD IMAGE USING SERVER AUTHORIZATION
         |--------------------------------------------------------------------------
         */
 
         try {
             $storageResponse = Http::withHeaders([
-                'apikey' => $supabaseKey,
-                'Authorization' => 'Bearer ' . $accessToken,
+                'apikey' => $serviceRoleKey,
+                'Authorization' => 'Bearer ' . $serviceRoleKey,
+                'Accept' => 'image/jpeg, image/png, image/webp',
             ])
+                ->connectTimeout(5)
                 ->timeout(15)
                 ->withOptions([
                     'allow_redirects' => false,
@@ -253,7 +285,7 @@ class IncidentReportController extends Controller
                         );
 
                         if ($length !== '' && ctype_digit($length)) {
-                            $parsedLength = filter_var(
+                            $parsed = filter_var(
                                 $length,
                                 FILTER_VALIDATE_INT,
                                 [
@@ -264,8 +296,8 @@ class IncidentReportController extends Controller
                             );
 
                             if (
-                                $parsedLength === false ||
-                                $parsedLength > self::INCIDENT_IMAGE_MAX_BYTES
+                                $parsed === false ||
+                                $parsed > self::INCIDENT_IMAGE_MAX_BYTES
                             ) {
                                 throw new \RuntimeException(
                                     'Incident image exceeds size limit.'
@@ -294,7 +326,7 @@ class IncidentReportController extends Controller
 
         } catch (\Throwable $exception) {
             Log::warning(
-                'Incident image proxy: Supabase request failed',
+                'Incident image proxy: storage request failed',
                 [
                     'incident_id' => $id,
                     'exception_type' => get_class($exception),
@@ -306,56 +338,35 @@ class IncidentReportController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Handle Supabase Error Responses
+        | HANDLE STORAGE ERRORS
         |--------------------------------------------------------------------------
         */
 
         if ($storageResponse->status() === 404) {
             Log::warning(
-                'Incident image proxy: storage object not found',
-                [
-                    'incident_id' => $id,
-                    'upstream_status' => 404,
-                ]
+                'Incident image proxy: object not found',
+                ['incident_id' => $id]
             );
 
             abort(404);
         }
 
         if (!$storageResponse->successful()) {
-            $errorPayload = $storageResponse->json();
+            $payload = $storageResponse->json();
 
-            $errorCode = null;
-
-            if (is_array($errorPayload)) {
-                $candidate = $errorPayload['code']
-                    ?? $errorPayload['error_code']
-                    ?? null;
-
-                if (
-                    is_string($candidate) &&
-                    preg_match('/^[a-zA-Z0-9_-]{1,80}$/', $candidate)
-                ) {
-                    $errorCode = $candidate;
-                }
-            }
+            $errorCode = is_array($payload)
+                ? ($payload['code'] ?? $payload['error_code'] ?? null)
+                : null;
 
             Log::warning(
                 'Incident image proxy: upstream response failed',
                 [
                     'incident_id' => $id,
                     'upstream_status' => $storageResponse->status(),
-                    'supabase_error_code' => $errorCode,
-                    'upstream_content_type' => strtolower(trim(
-                        explode(
-                            ';',
-                            (string) $storageResponse->header('Content-Type'),
-                            2
-                        )[0]
-                    )),
-                    'session_token_present' => $accessToken !== '',
-                    'session_token_looks_like_jwt' =>
-                        substr_count($accessToken, '.') === 2,
+                    'supabase_error_code' =>
+                        is_string($errorCode)
+                            ? mb_substr($errorCode, 0, 80)
+                            : null,
                 ]
             );
 
@@ -364,7 +375,7 @@ class IncidentReportController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Validate Image MIME Type
+        | VALIDATE IMAGE TYPE
         |--------------------------------------------------------------------------
         */
 
@@ -384,7 +395,7 @@ class IncidentReportController extends Controller
             )
         ) {
             Log::warning(
-                'Incident image proxy: unsupported content type',
+                'Incident image proxy: unsupported MIME',
                 [
                     'incident_id' => $id,
                     'declared_mime' => $declaredMime,
@@ -396,109 +407,52 @@ class IncidentReportController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Validate Content Length
+        | VALIDATE BODY SIZE AND CONTENT
         |--------------------------------------------------------------------------
         */
+
+        $imageContents = $storageResponse->body();
+        $receivedBytes = strlen($imageContents);
+
+        if (
+            $receivedBytes === 0 ||
+            $receivedBytes > self::INCIDENT_IMAGE_MAX_BYTES
+        ) {
+            Log::warning(
+                'Incident image proxy: invalid image size',
+                [
+                    'incident_id' => $id,
+                    'received_bytes' => $receivedBytes,
+                ]
+            );
+
+            return $this->privateImageError(
+                $receivedBytes > self::INCIDENT_IMAGE_MAX_BYTES
+                    ? 413
+                    : 502
+            );
+        }
 
         $contentLength = trim(
             (string) $storageResponse->header('Content-Length')
         );
 
         if ($contentLength !== '') {
-            if (!ctype_digit($contentLength)) {
-                Log::warning(
-                    'Incident image proxy: malformed content length',
-                    [
-                        'incident_id' => $id,
-                    ]
-                );
-
-                return $this->privateImageError(413);
-            }
-
-            $parsedLength = filter_var(
-                $contentLength,
-                FILTER_VALIDATE_INT,
-                [
-                    'options' => [
-                        'min_range' => 0,
-                    ],
-                ]
-            );
-
             if (
-                $parsedLength === false ||
-                $parsedLength > self::INCIDENT_IMAGE_MAX_BYTES
+                !ctype_digit($contentLength) ||
+                (int) $contentLength !== $receivedBytes
             ) {
                 Log::warning(
-                    'Incident image proxy: content length exceeds limit',
+                    'Incident image proxy: incomplete image download',
                     [
                         'incident_id' => $id,
+                        'declared_content_length' => $contentLength,
+                        'received_bytes' => $receivedBytes,
                     ]
                 );
 
-                return $this->privateImageError(413);
+                return $this->privateImageError(502);
             }
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Validate Downloaded Image
-        |--------------------------------------------------------------------------
-        */
-
-        $imageContents = $storageResponse->body();
-
-        $receivedBytes = strlen($imageContents);
-
-        Log::info(
-            'Incident image proxy: download diagnostics',
-            [
-                'incident_id' => $id,
-                'upstream_status' => $storageResponse->status(),
-                'declared_mime' => $declaredMime,
-                'declared_content_length' => $contentLength,
-                'received_bytes' => $receivedBytes,
-            ]
-        );
-
-        if ($receivedBytes > self::INCIDENT_IMAGE_MAX_BYTES) {
-            Log::warning(
-                'Incident image proxy: downloaded body exceeds limit',
-                [
-                    'incident_id' => $id,
-                    'received_bytes' => $receivedBytes,
-                ]
-            );
-
-            return $this->privateImageError(413);
-        }
-
-        if ($receivedBytes === 0) {
-            Log::warning(
-                'Incident image proxy: empty image body',
-                [
-                    'incident_id' => $id,
-                ]
-            );
-
-            return $this->privateImageError(502);
-        }
-
-        if (
-            $contentLength !== '' &&
-            $receivedBytes !== (int) $contentLength
-        ) {
-            Log::warning(
-                'Incident image proxy: incomplete image download',
-                [
-                    'incident_id' => $id,
-                    'declared_content_length' => $contentLength,
-                    'received_bytes' => $receivedBytes,
-                ]
-            );
-
-            return $this->privateImageError(502);
         }
 
         $detectedMime = (new \finfo(FILEINFO_MIME_TYPE))
@@ -519,18 +473,9 @@ class IncidentReportController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Return Image
+        | RETURN PRIVATE IMAGE
         |--------------------------------------------------------------------------
         */
-
-        Log::info(
-            'Incident image proxy: image served successfully',
-            [
-                'incident_id' => $id,
-                'mime' => $declaredMime,
-                'received_bytes' => $receivedBytes,
-            ]
-        );
 
         return response($imageContents, 200, [
             'Content-Type' => $declaredMime,
@@ -544,7 +489,7 @@ class IncidentReportController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Validate Image Storage Key
+    | VALIDATE PRIVATE STORAGE KEY
     |--------------------------------------------------------------------------
     */
 
@@ -569,16 +514,21 @@ class IncidentReportController extends Controller
 
     private function privateImageError(int $status)
     {
-        return response('Incident image unavailable.', $status, [
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'Pragma' => 'no-cache',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return response(
+            'Incident image unavailable.',
+            $status,
+            [
+                'Cache-Control' =>
+                    'private, no-store, max-age=0',
+                'Pragma' => 'no-cache',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
     }
 
     /*
     |--------------------------------------------------------------------------
-    | Approve / Reject Incident Report
+    | APPROVE / REJECT INCIDENT REPORT
     |--------------------------------------------------------------------------
     */
 
@@ -602,7 +552,6 @@ class IncidentReportController extends Controller
         ]);
 
         $admin = session('admin_user');
-
         $reviewedBy = null;
 
         if (
@@ -638,7 +587,7 @@ class IncidentReportController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Delete Incident Report
+    | DELETE INCIDENT REPORT
     |--------------------------------------------------------------------------
     */
 
@@ -668,7 +617,7 @@ class IncidentReportController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Shared Incident Query
+    | SHARED INCIDENT QUERY
     |--------------------------------------------------------------------------
     */
 
@@ -743,7 +692,7 @@ class IncidentReportController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | UUID Check
+    | UUID CHECK
     |--------------------------------------------------------------------------
     */
 

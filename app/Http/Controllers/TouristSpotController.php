@@ -224,14 +224,8 @@ class TouristSpotController extends Controller
                 'string',
             ],
 
-            'image_url' => [
-                'nullable',
-                'url',
-                'max:2048',
-            ],
-
             'spot_photo' => [
-                'nullable',
+                'required',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:10240',
@@ -272,7 +266,6 @@ class TouristSpotController extends Controller
 
             $imageUrl = $this->resolveImageUrl(
                 $request,
-                $validated['image_url'] ?? null,
                 null,
                 $validated['name']
             );
@@ -433,12 +426,6 @@ class TouristSpotController extends Controller
                 'string',
             ],
 
-            'image_url' => [
-                'nullable',
-                'url',
-                'max:2048',
-            ],
-
             'spot_photo' => [
                 'nullable',
                 'image',
@@ -481,7 +468,6 @@ class TouristSpotController extends Controller
 
             $imageUrl = $this->resolveImageUrl(
                 $request,
-                $validated['image_url'] ?? null,
                 $spot->image_url,
                 $validated['name']
             );
@@ -599,34 +585,14 @@ class TouristSpotController extends Controller
 
     private function resolveImageUrl(
         Request $request,
-        ?string $enteredUrl,
         ?string $existingUrl,
         string $spotName
     ): ?string {
-        if (
-            $request->hasFile(
-                'spot_photo'
-            )
-        ) {
-
+        if ($request->hasFile('spot_photo')) {
             return $this->uploadSpotPhoto(
-                $request->file(
-                    'spot_photo'
-                ),
+                $request->file('spot_photo'),
                 $spotName
             );
-
-        }
-
-        if (
-            $enteredUrl !== null &&
-            trim($enteredUrl) !== ''
-        ) {
-
-            return trim(
-                $enteredUrl
-            );
-
         }
 
         return $existingUrl;

@@ -16,7 +16,6 @@ use App\Http\Controllers\TouristDensityMapController;
 use App\Http\Controllers\TouristSpotController;
 use Illuminate\Support\Facades\Route;
 
-
 /*
 |--------------------------------------------------------------------------
 | Root
@@ -26,7 +25,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return redirect()->route('admin.login');
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -49,7 +47,6 @@ Route::post(
     [AdminAuthController::class, 'logout']
 )->name('admin.logout');
 
-
 /*
 |--------------------------------------------------------------------------
 | Dashboard
@@ -60,7 +57,6 @@ Route::get(
     '/admin/dashboard',
     [AdminDashboardController::class, 'index']
 )->name('admin.dashboard');
-
 
 /*
 |--------------------------------------------------------------------------
@@ -89,7 +85,6 @@ Route::post(
 )->whereNumber('id')
   ->name('admin.notifications.read');
 
-
 /*
 |--------------------------------------------------------------------------
 | Reports
@@ -111,7 +106,6 @@ Route::get(
     [ReportController::class, 'exportExcel']
 )->name('admin.reports.export.excel');
 
-
 /*
 |--------------------------------------------------------------------------
 | Tourist Accounts
@@ -132,7 +126,6 @@ Route::get(
     '/admin/tourist-accounts/{id}',
     [TouristAccountController::class, 'show']
 )->name('admin.tourist-accounts.show');
-
 
 /*
 |--------------------------------------------------------------------------
@@ -175,7 +168,6 @@ Route::get(
     [TouristSpotController::class, 'show']
 )->name('admin.tourist-spots.show');
 
-
 /*
 |--------------------------------------------------------------------------
 | Incident Reports
@@ -206,7 +198,6 @@ Route::get(
     '/admin/incident-reports/{id}',
     [IncidentReportController::class, 'show']
 )->name('admin.incident-reports.show');
-
 
 /*
 |--------------------------------------------------------------------------
@@ -248,7 +239,6 @@ Route::get(
     '/admin/crime-records/{id}',
     [CrimeRecordController::class, 'show']
 )->name('admin.crime-records.show');
-
 
 /*
 |--------------------------------------------------------------------------
@@ -296,7 +286,6 @@ Route::get(
     [SafetyAlertController::class, 'show']
 )->name('admin.safety-alerts.show');
 
-
 /*
 |--------------------------------------------------------------------------
 | Tourist Density Map
@@ -308,7 +297,6 @@ Route::get(
     [TouristDensityMapController::class, 'index']
 )->name('admin.tourist-density-map.index');
 
-
 /*
 |--------------------------------------------------------------------------
 | Safety Heat Map
@@ -319,7 +307,6 @@ Route::get(
     '/admin/safety-heat-map',
     [SafetyHeatMapController::class, 'index']
 )->name('admin.safety-heat-map.index');
-
 
 /*
 |--------------------------------------------------------------------------
@@ -354,6 +341,11 @@ Route::put(
 )->whereNumber('id')
   ->name('admin.geofence-zones.update');
 
+Route::delete(
+    '/admin/geofence-zones/{id}',
+    [GeofenceZoneController::class, 'destroy']
+)->whereNumber('id')
+  ->name('admin.geofence-zones.destroy');
 
 /*
 |--------------------------------------------------------------------------
@@ -365,7 +357,6 @@ Route::get(
     '/admin/predictive-analytics',
     [PredictiveAnalyticsController::class, 'index']
 )->name('admin.predictive-analytics.index');
-
 
 /*
 |--------------------------------------------------------------------------

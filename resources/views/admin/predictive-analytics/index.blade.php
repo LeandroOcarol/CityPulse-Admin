@@ -544,7 +544,7 @@
     $riskLevels = ['High', 'Medium', 'Low'];
 
     $displayMonth = $hasPredictions
-        ? ($predictionMonth ?? '2026-07')
+        ? ($predictionMonth ?? null)
         : null;
 
     $formattedMonth = $displayMonth
@@ -570,7 +570,7 @@
 
     @if($hasPredictions)
         <span class="predictive-status">
-            Historical Predictions Loaded
+            Latest Valid Forecast Loaded
         </span>
     @else
         <span class="predictive-status warning">
@@ -601,8 +601,9 @@
     @endif
 
     <p>
-        These results are historical predictions,
-        not live safety conditions.
+        These are estimated risk classifications from
+        the available historical inputs, not observed
+        crime events or live safety conditions.
         Android safety-aware routing integration
         has not yet been verified.
     </p>
@@ -623,7 +624,7 @@
                 : 'N/A' }}
         </strong>
 
-        <small>Historical prediction records</small>
+        <small>Estimated forecast classifications</small>
 
     </div>
 
@@ -738,8 +739,8 @@
 
                     <strong>Risk Distribution Unavailable</strong>
 
-                    The historical prediction CSV
-                    could not be loaded.
+                    No valid prediction export
+                    could be loaded.
 
                 </div>
 
@@ -802,7 +803,7 @@
 
             <div class="predictive-info-row">
                 <span>Prediction Availability</span>
-                <strong>Historical Export Only</strong>
+                <strong>{{ $predictionSourceFile ?? 'Unavailable' }}</strong>
             </div>
 
             <p class="predictive-description">
@@ -825,7 +826,7 @@
             <h2>Barangay Risk Predictions</h2>
 
             <span>
-                Search and review historical
+                Search and review estimated
                 geographic risk classifications
                 for {{ $formattedMonth }}
             </span>
@@ -1023,8 +1024,8 @@
                         Barangay Predictions Unavailable
                     </strong>
 
-                    Verify the July 2026 prediction
-                    CSV in Laravel private storage.
+                    Verify the latest prediction CSV
+                    in Laravel private storage.
 
                 </div>
 
@@ -1154,8 +1155,8 @@
             <p class="predictive-description">
                 This describes the intended relationship
                 between predictions and routing.
-                It does not confirm that the archived
-                July 2026 predictions are currently used
+                It does not confirm that the available
+                forecast export is currently used
                 by Android navigation.
             </p>
 

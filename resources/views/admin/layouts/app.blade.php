@@ -1,18 +1,12 @@
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-
     <meta
         name="viewport"
         content="width=device-width, initial-scale=1.0"
     >
-
-    <title>
-        @yield('title', 'CityPulse Admin')
-    </title>
+    <title>@yield('title', 'CityPulse Admin')</title>
 
     <link rel="stylesheet" href="/css/variables.css">
     <link rel="stylesheet" href="/css/base.css">
@@ -21,24 +15,21 @@
 
     @stack('styles')
 </head>
-
 <body class="@yield('body-class')">
-
     @include('admin.partials.sidebar')
 
     <main class="main">
-
         @php
             /*
             |--------------------------------------------------------------------------
-            | CITYPULSE PRELOADED ADMIN NOTIFICATIONS
+            | OPTIMIZED NOTIFICATION PRELOAD
             |--------------------------------------------------------------------------
             |
-            | Load the unread count and recent notification
-            | records before rendering the topbar.
+            | One database request retrieves recent notifications
+            | and the total unread count.
             |
-            | The notification dropdown will not need to
-            | wait for another HTTP request when opened.
+            | Stored notifications are available immediately
+            | when the rendered page reaches the browser.
             |
             */
 
@@ -47,18 +38,9 @@
             $notificationLoadSuccessful = false;
 
             $currentAdmin = session('admin_user', []);
-
-            $currentAdminId = data_get(
-                $currentAdmin,
-                'id'
-            );
-
+            $currentAdminId = data_get($currentAdmin, 'id');
             $currentAdminRole = strtolower(
-                (string) data_get(
-                    $currentAdmin,
-                    'role',
-                    ''
-                )
+                (string) data_get($currentAdmin, 'role', '')
             );
 
             if (
@@ -67,23 +49,12 @@
                 $currentAdminRole === 'admin'
             ) {
                 try {
-                    $notificationUnreadCount =
+                    $notificationRows =
                         \Illuminate\Support\Facades\DB::table(
                             'admin_notifications'
                         )
                         ->where('admin_id', $currentAdminId)
-                        ->whereNull('read_at')
-                        ->count();
-
-                    $initialNotifications =
-                        \Illuminate\Support\Facades\DB::table(
-                            'admin_notifications'
-                        )
-                        ->where('admin_id', $currentAdminId)
-                        ->orderByDesc('created_at')
-                        ->orderByDesc('id')
-                        ->limit(30)
-                        ->get([
+                        ->select([
                             'id',
                             'source_type',
                             'title',
@@ -92,6 +63,30 @@
                             'created_at',
                             'read_at',
                         ])
+                        ->selectSub(
+                            function ($query) use ($currentAdminId) {
+                                $query
+                                    ->from('admin_notifications')
+                                    ->selectRaw('COUNT(*)')
+                                    ->where(
+                                        'admin_id',
+                                        $currentAdminId
+                                    )
+                                    ->whereNull('read_at');
+                            },
+                            'unread_count'
+                        )
+                        ->orderByDesc('created_at')
+                        ->orderByDesc('id')
+                        ->limit(30)
+                        ->get();
+
+                    if ($notificationRows->isNotEmpty()) {
+                        $notificationUnreadCount = (int)
+                            $notificationRows->first()->unread_count;
+                    }
+
+                    $initialNotifications = $notificationRows
                         ->map(function ($notification) {
                             return [
                                 'id' => $notification->id,
@@ -138,15 +133,10 @@
         )
 
         <div class="content">
-
             @yield('content')
-
         </div>
-
     </main>
 
     @stack('scripts')
-
 </body>
-
 </html>
