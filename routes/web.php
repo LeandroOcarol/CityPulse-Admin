@@ -45,7 +45,9 @@ Route::post(
 Route::post(
     '/admin/logout',
     [AdminAuthController::class, 'logout']
-)->name('admin.logout');
+)->middleware('admin')->name('admin.logout');
+
+Route::middleware('admin')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
@@ -373,3 +375,5 @@ Route::get(
     '/admin/ratings-feedback/{id}',
     [RatingFeedbackController::class, 'show']
 )->name('admin.ratings-feedback.show');
+
+});

@@ -13,9 +13,6 @@
     <div class="reports-header">
         <div>
             <h1>Operational Intelligence & Reports</h1>
-            <p>
-                Configure and generate municipal tourism and safety reports.
-            </p>
         </div>
 
         <button
@@ -28,10 +25,10 @@
     </div>
 
     @if ($errors->any())
-        <div class="reports-card" style="margin-bottom: 20px;">
+        <div class="reports-card reports-validation-card">
             <div class="reports-card-body">
                 @foreach ($errors->all() as $error)
-                    <p style="color: #b91c1c;">{{ $error }}</p>
+                    <p class="reports-validation-message">{{ $error }}</p>
                 @endforeach
             </div>
         </div>
@@ -91,9 +88,9 @@
 
                 <div class="reports-card-body">
 
-                    <p style="margin-bottom: 16px;">
+                    <p class="reports-period-summary">
                         <strong>{{ $selectedTitle }}</strong>
-                        <span style="display: block; margin-top: 5px;">
+                        <span class="reports-period-label">
                             {{ $periodLabel }}:
                             {{ $fromDisplay }} – {{ $toDisplay }}
                         </span>
@@ -121,8 +118,8 @@
                             );
                         @endphp
 
-                        <div style="margin-top: 24px;">
-                            <h3 style="margin-bottom: 14px;">
+                        <div class="reports-visualization">
+                            <h3 class="reports-visualization-title">
                                 Data Visualization
                             </h3>
 
@@ -133,17 +130,18 @@
                                         : 0;
                                 @endphp
 
-                                <div style="margin-bottom: 14px;">
-                                    <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px;">
+                                <div class="reports-visualization-item">
+                                    <div class="reports-visualization-label">
                                         <span>{{ $item['label'] }}</span>
                                         <strong>
                                             {{ number_format($item['value']) }}
                                         </strong>
                                     </div>
 
-                                    <div style="height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden;">
+                                    <div class="reports-progress-track">
                                         <div
-                                            style="height: 100%; background: #25824d; width: {{ $percentage }}%;"
+                                            class="reports-progress-fill"
+                                            style="width: {{ $percentage }}%;"
                                         ></div>
                                     </div>
                                 </div>
@@ -151,27 +149,25 @@
                         </div>
                     @endif
 
-                    <div style="margin-top: 24px;">
-                        <h3 style="margin-bottom: 12px;">
+                    <div class="reports-details">
+                        <h3 class="reports-details-title">
                             Report Details
                         </h3>
 
-                        <p style="margin-bottom: 12px;">
+                        <p class="reports-record-count">
                             {{ number_format($recordCount) }}
                             record(s) found.
                             Showing up to 20 records in the preview.
                         </p>
 
-                        <div style="overflow-x: auto;">
+                        <div class="reports-table-scroll">
                             <table
-                                style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;"
+                                class="reports-data-table"
                             >
                                 <thead>
                                     <tr>
                                         @foreach ($headers as $header)
-                                            <th
-                                                style="padding: 10px; border-bottom: 2px solid #e5e7eb; white-space: nowrap;"
-                                            >
+                                            <th class="reports-data-table-heading">
                                                 {{ $header }}
                                             </th>
                                         @endforeach
@@ -182,9 +178,7 @@
                                     @forelse ($previewRows as $row)
                                         <tr>
                                             @foreach ($row as $value)
-                                                <td
-                                                    style="padding: 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top;"
-                                                >
+                                                <td class="reports-data-table-cell">
                                                     {{ $value }}
                                                 </td>
                                             @endforeach
@@ -193,7 +187,7 @@
                                         <tr>
                                             <td
                                                 colspan="{{ count($headers) }}"
-                                                style="padding: 20px; text-align: center;"
+                                                class="reports-empty-cell"
                                             >
                                                 No records found for the selected period.
                                             </td>
@@ -204,7 +198,7 @@
                         </div>
 
                         @if ($recordCount > 20)
-                            <p style="margin-top: 12px;">
+                            <p class="reports-export-note">
                                 PDF and Excel exports include all matching records.
                             </p>
                         @endif

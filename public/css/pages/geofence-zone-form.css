@@ -1,0 +1,294 @@
+.geofence-editor-page .content {
+    padding: 24px;
+}
+
+.zone-editor-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+
+.zone-editor-header h1 {
+    margin: 0;
+    color: #192f22;
+    font-size: 26px;
+}
+
+.zone-editor-back {
+    color: #168442;
+    background: #fff;
+    text-decoration: none;
+    border: 1px solid #198b46;
+    border-radius: 9px;
+    padding: 10px 15px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.zone-editor-back:hover {
+    background: #edf8f0;
+}
+
+.zone-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+}
+
+.zone-editor-card {
+    background: #fff;
+    border: 1px solid #e2e9e3;
+    border-radius: 12px;
+    overflow: hidden;
+    min-width: 0;
+    box-shadow: 0 2px 8px rgba(0,0,0,.025);
+}
+
+.zone-editor-card-header {
+    padding: 18px;
+    border-bottom: 1px solid #edf0ee;
+}
+
+.zone-editor-card-header h2 {
+    margin: 0 0 5px;
+    font-size: 16px;
+    color: #203528;
+}
+
+.zone-editor-card-header p {
+    margin: 0;
+    color: #758378;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.zone-editor-fields {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+
+.zone-editor-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.zone-editor-field label {
+    color: #253d2b;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.zone-editor-field input,
+.zone-editor-field select,
+.zone-editor-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #dbe6dd;
+    border-radius: 9px;
+    background: #fff;
+    padding: 11px 12px;
+    color: #253e2c;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.zone-editor-field textarea {
+    min-height: 100px;
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.zone-editor-field input:focus,
+.zone-editor-field select:focus,
+.zone-editor-field textarea:focus {
+    outline: 2px solid rgba(25,139,70,.2);
+    border-color: #198b46;
+}
+
+.zone-editor-field small {
+    color: #758378;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.zone-editor-coordinates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.zone-editor-error {
+    font-size: 12px;
+    color: #c62828;
+}
+
+.zone-editor-alert {
+    padding: 13px 15px;
+    border-radius: 9px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+.zone-editor-notice {
+    padding: 13px 15px;
+    border-radius: 9px;
+    border: 1px solid #d1e6d6;
+    background: #eef7f0;
+    color: #285c3b;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 18px;
+}
+
+.zone-editor-purpose-note {
+    padding: 13px;
+    border-radius: 9px;
+    border: 1px solid #dbe6ee;
+    background: #f3f8ff;
+    color: #24486e;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.zone-editor-purpose-note.monitoring {
+    border-color: #f3dfbc;
+    background: #fffaf0;
+    color: #795219;
+}
+
+.zone-editor-purpose-note strong {
+    display: block;
+    margin-bottom: 3px;
+}
+
+.zone-editor-section-title {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: #198b46;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #edf0ee;
+}
+
+.zone-editor-coordinate-status {
+    min-height: 16px;
+    font-size: 12px;
+    color: #287447;
+    line-height: 1.5;
+}
+
+.zone-editor-coordinate-status.error {
+    color: #b42318;
+}
+
+.zone-editor-actions {
+    padding: 17px 18px;
+    border-top: 1px solid #edf0ee;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.zone-editor-save {
+    border: 1px solid #198b46;
+    background: #198b46;
+    color: #fff;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 12px 19px;
+    cursor: pointer;
+}
+
+.zone-editor-save:hover {
+    background: #13733a;
+}
+
+.zone-editor-cancel {
+    padding: 11px 16px;
+    border-radius: 9px;
+    text-decoration: none;
+    border: 1px solid #dce6df;
+    color: #425a48;
+    font-size: 13px;
+}
+
+#zoneEditorMap {
+    height: 570px;
+    background: #e9f0ed;
+    width: 100%;
+}
+
+.zone-editor-map-note {
+    padding: 15px 18px;
+    font-size: 12px;
+    color: #627266;
+    line-height: 1.7;
+    border-top: 1px solid #edf0ee;
+}
+
+.zone-editor-map-error {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    padding: 20px;
+    box-sizing: border-box;
+    color: #65776a;
+    font-size: 13px;
+}
+
+.zone-editor-hidden {
+    display: none !important;
+}
+
+@media (max-width: 1100px) {
+    .zone-editor-layout {
+        grid-template-columns: 1fr;
+    }
+
+    #zoneEditorMap {
+        height: 450px;
+    }
+}
+
+@media (max-width: 700px) {
+    .geofence-editor-page .content {
+        padding: 14px;
+    }
+
+    .zone-editor-coordinates {
+        grid-template-columns: 1fr;
+    }
+
+    #zoneEditorMap {
+        height: 350px;
+    }
+
+    .zone-editor-actions {
+        justify-content: stretch;
+    }
+
+    .zone-editor-actions > * {
+        flex: 1;
+        text-align: center;
+    }
+}

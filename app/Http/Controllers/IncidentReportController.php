@@ -551,6 +551,13 @@ class IncidentReportController extends Controller
             ],
         ]);
 
+        if (($incident->status ?? null) !== 'Pending') {
+            abort(
+                409,
+                'Only pending incident reports can be reviewed.'
+            );
+        }
+
         $admin = session('admin_user');
         $reviewedBy = null;
 
@@ -569,13 +576,21 @@ class IncidentReportController extends Controller
             $reviewedBy = $admin->id;
         }
 
-        DB::table('incidents')
+        $updated = DB::table('incidents')
             ->where('incident_id', $id)
+            ->where('status', 'Pending')
             ->update([
                 'status' => $validated['status'],
                 'reviewed_at' => now(),
                 'reviewed_by' => $reviewedBy,
             ]);
+
+        if ($updated !== 1) {
+            abort(
+                409,
+                'The incident report is no longer pending.'
+            );
+        }
 
         return redirect()
             ->route('admin.incident-reports.show', $id)

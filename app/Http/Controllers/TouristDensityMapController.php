@@ -116,6 +116,7 @@ class TouristDensityMapController extends Controller
                 'ul.user_id'
             )
             ->where('p.role', 'tourist')
+            ->where('p.is_active', true)
             ->whereNotNull('ul.location')
             ->where(
                 'ul.updated_at',

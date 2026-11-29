@@ -16,9 +16,12 @@
     @stack('styles')
 </head>
 <body class="@yield('body-class')">
-    @include('admin.partials.sidebar')
+    <a class="skip-link" href="#main-content">Skip to content</a>
 
-    <main class="main">
+    @include('admin.partials.sidebar')
+    <div class="sidebar-overlay" data-sidebar-overlay aria-hidden="true"></div>
+
+    <main class="main" id="main-content">
         @php
             /*
             |--------------------------------------------------------------------------
@@ -138,5 +141,44 @@
     </main>
 
     @stack('scripts')
+
+    <script>
+        (function () {
+            const body = document.body;
+            const toggle = document.querySelector('[data-sidebar-toggle]');
+            const overlay = document.querySelector('[data-sidebar-overlay]');
+
+            if (!toggle || !overlay) {
+                return;
+            }
+
+            function setSidebarOpen(open) {
+                body.classList.toggle('sidebar-open', open);
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            toggle.addEventListener('click', function () {
+                setSidebarOpen(!body.classList.contains('sidebar-open'));
+            });
+
+            overlay.addEventListener('click', function () {
+                setSidebarOpen(false);
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    setSidebarOpen(false);
+                }
+            });
+
+            document.querySelectorAll('.sidebar a, .sidebar button').forEach(function (item) {
+                item.addEventListener('click', function () {
+                    if (window.matchMedia('(max-width: 700px)').matches) {
+                        setSidebarOpen(false);
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

@@ -16,14 +16,35 @@ class PredictiveAnalyticsController extends Controller
 
         $directory = storage_path(self::MODEL_DIRECTORY);
 
+        $datasets = $this->datasetDefinitions($directory);
+        $requestedDataset = (string) request()->query('dataset', 'july');
+        $datasetError = null;
+
+        if (! array_key_exists($requestedDataset, $datasets)) {
+            $datasetError = 'Unknown forecast selection. Showing the July 2026 baseline.';
+            $requestedDataset = 'july';
+        }
+
+        $datasetKey = $requestedDataset;
+        $dataset = $datasets[$datasetKey];
+
+        if (! $this->datasetFilesAvailable($dataset)) {
+            if ($datasetKey !== 'july') {
+                $datasetError = 'The experimental December forecast files are unavailable or invalid. Showing the July 2026 baseline.';
+                $datasetKey = 'july';
+                $dataset = $datasets[$datasetKey];
+            } else {
+                $datasetError = 'The July 2026 baseline files are unavailable or invalid.';
+            }
+        }
+
         /*
         |--------------------------------------------------------------------------
         | 1. Load Random Forest Metadata
         |--------------------------------------------------------------------------
         */
 
-        $metadataPath = $directory .
-            '/citypulse_random_forest_metadata.json';
+        $metadataPath = $dataset['metadata_path'];
 
         $metadata = [];
         $metadataLoaded = false;
@@ -42,6 +63,28 @@ class PredictiveAnalyticsController extends Controller
                     $metadataLoaded = true;
                 }
             }
+        }
+
+        if ($datasetKey === 'december_2026') {
+            $experiment = $this->readJson($dataset['evaluation_path']);
+
+            $metadata = [
+                'model_name' => 'CityPulse Random Forest — Experimental Six-Month Forecast',
+                'model_type' => 'RandomForestClassifier',
+                'training_rows' => $experiment['final_model_training_rows'] ?? null,
+                'test_rows' => $experiment['test_rows'] ?? null,
+                'test_target_month' => '2026-01 to 2026-06',
+                'accuracy' => $experiment['metrics']['accuracy'] ?? null,
+                'features' => $experiment['features'] ?? [],
+                'risk_label_rule' => [],
+                'severity_weighting' => [],
+                'notes' => [
+                    'Experimental local forecast only; not connected to Supabase or Android routing.',
+                    'Evaluation metrics are held-out six-month results and are separate from the July baseline.',
+                ],
+            ];
+
+            $metadataLoaded = $experiment !== [];
         }
 
         $modelName = $metadata['model_name'] ?? null;
@@ -71,10 +114,10 @@ class PredictiveAnalyticsController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $evaluationPath = $directory .
-            '/CityPulse_random_forest_evaluation.csv';
-
-        $evaluationRows = $this->readCsv($evaluationPath);
+        $evaluationPath = $dataset['evaluation_path'];
+        $evaluationRows = $dataset['evaluation_format'] === 'json'
+            ? $this->evaluationRowsFromJson($this->readJson($evaluationPath))
+            : $this->readCsv($evaluationPath);
 
         $evaluation = [];
 
@@ -102,16 +145,40 @@ class PredictiveAnalyticsController extends Controller
             ];
         }
 
+        $evaluationClasses = array_values(array_filter(
+            $evaluation,
+            static fn (array $row): bool => in_array(
+                $row['class'] ?? '',
+                ['Low', 'Medium', 'High'],
+                true
+            )
+        ));
+
+        $evaluationMacroF1 = count($evaluationClasses) > 0
+            ? round(
+                array_sum(array_column($evaluationClasses, 'f1_score')) /
+                    count($evaluationClasses),
+                4
+            )
+            : null;
+
+        $evaluationBalancedAccuracy = count($evaluationClasses) > 0
+            ? round(
+                array_sum(array_column($evaluationClasses, 'recall')) /
+                    count($evaluationClasses),
+                4
+            )
+            : null;
+
         /*
         |--------------------------------------------------------------------------
         | 3. Load Confusion Matrix
         |--------------------------------------------------------------------------
         */
 
-        $confusionPath = $directory .
-            '/CityPulse_random_forest_confusion_matrix.csv';
+        $confusionPath = $dataset['confusion_path'];
 
-        $confusionRows = $this->readCsv($confusionPath);
+        $confusionRows = $this->readConfusionCsv($confusionPath);
 
         $confusionMatrix = [];
 
@@ -152,8 +219,18 @@ class PredictiveAnalyticsController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        [$predictionPath, $predictionRows] =
-            $this->findLatestPredictionExport($directory);
+        $predictionPath = $dataset['prediction_path'];
+        $predictionRows = $this->readCsv($predictionPath);
+
+        if (! $this->predictionRowsAreValid(
+            $predictionRows,
+            $dataset['prediction_period'],
+            $dataset['experimental'],
+            $dataset['model_identifier']
+        )) {
+            $predictionPath = null;
+            $predictionRows = [];
+        }
 
         $predictionSourceFile = $predictionPath !== null
             ? basename($predictionPath)
@@ -358,6 +435,8 @@ class PredictiveAnalyticsController extends Controller
 
             'accuracy' => $accuracy,
             'accuracyPercentage' => $accuracyPercentage,
+            'evaluationMacroF1' => $evaluationMacroF1,
+            'evaluationBalancedAccuracy' => $evaluationBalancedAccuracy,
 
             'features' => $features,
             'riskLabelRule' => $riskLabelRule,
@@ -376,7 +455,213 @@ class PredictiveAnalyticsController extends Controller
             'averageConfidence' => $averageConfidence,
 
             'fileStatus' => $fileStatus,
+            'datasets' => $datasets,
+            'datasetKey' => $datasetKey,
+            'datasetError' => $datasetError,
+            'datasetLabel' => $dataset['label'],
+            'datasetType' => $dataset['dataset_type'],
+            'inputFeaturePeriod' => $dataset['input_feature_period'],
+            'forecastHorizon' => $dataset['forecast_horizon'],
+            'modelIdentifier' => $dataset['model_identifier'],
+            'isExperimentalDataset' => $dataset['experimental'],
+            'historicalDataCutoff' => $dataset['historical_data_cutoff'],
+            'deploymentEligibility' => $dataset['deployment_eligibility'],
+            'geographicValidationStatus' => $dataset['geographic_validation_status'],
+            'nextInputFeaturePeriod' => $dataset['next_input_feature_period'],
+            'nextPredictionPeriod' => $dataset['next_prediction_period'],
+            'nextForecastReadiness' => $dataset['next_forecast_readiness'],
         ]);
+    }
+
+    private function datasetDefinitions(string $directory): array
+    {
+        $experimentalDirectory = $directory .
+            '/experimental-december-2026';
+
+        return [
+            'july' => [
+                'label' => 'July 2026 baseline',
+                'metadata_path' => $directory .
+                    '/citypulse_random_forest_metadata.json',
+                'evaluation_path' => $directory .
+                    '/CityPulse_random_forest_evaluation.csv',
+                'confusion_path' => $directory .
+                    '/CityPulse_random_forest_confusion_matrix.csv',
+                'prediction_path' => $directory .
+                    '/CityPulse_July_2026_barangay_risk_predictions.csv',
+                'evaluation_format' => 'csv',
+                'prediction_period' => '2026-07',
+                'input_feature_period' => '2026-06',
+                'forecast_horizon' => '1 month ahead',
+                'model_identifier' => 'CityPulse Random Forest - July 2026 baseline',
+                'experimental' => false,
+                'dataset_type' => 'Baseline',
+                'historical_data_cutoff' => '2026-06-30',
+                'deployment_eligibility' => 'Baseline only; not approved for official barangay deployment',
+                'geographic_validation_status' => 'UNVERIFIED — official PSGC and boundary mapping remains unresolved',
+                'next_input_feature_period' => 'Not applicable to the one-month baseline',
+                'next_prediction_period' => 'Not applicable to the one-month baseline',
+                'next_forecast_readiness' => 'The six-month experimental pipeline requires a separate readiness check.',
+            ],
+            'december_2026' => [
+                'label' => 'December 2026 experimental forecast',
+                'metadata_path' => $experimentalDirectory .
+                    '/six_month_evaluation.json',
+                'evaluation_path' => $experimentalDirectory .
+                    '/six_month_evaluation.json',
+                'confusion_path' => $experimentalDirectory .
+                    '/six_month_confusion_matrix.csv',
+                'prediction_path' => $experimentalDirectory .
+                    '/experimental_december_2026_predictions.csv',
+                'evaluation_format' => 'json',
+                'prediction_period' => '2026-12',
+                'input_feature_period' => '2026-06',
+                'forecast_horizon' => '6 months ahead',
+                'model_identifier' => 'CityPulse-RF-six-month-experimental-202612',
+                'experimental' => true,
+                'dataset_type' => 'Experimental',
+                'historical_data_cutoff' => '2026-06-30',
+                'deployment_eligibility' => 'Not eligible — experimental forecast and unresolved official PSGC mapping',
+                'geographic_validation_status' => 'UNVERIFIED — operational labels are not fully mapped to official boundaries',
+                'next_input_feature_period' => '2026-07',
+                'next_prediction_period' => '2027-01',
+                'next_forecast_readiness' => 'Not ready — verified July 2026 crime inputs are unavailable.',
+            ],
+        ];
+    }
+
+    private function datasetFilesAvailable(array $dataset): bool
+    {
+        foreach ([
+            'metadata_path',
+            'evaluation_path',
+            'confusion_path',
+            'prediction_path',
+        ] as $key) {
+            if (!is_file($dataset[$key]) || !is_readable($dataset[$key])) {
+                return false;
+            }
+        }
+
+        if ($dataset['evaluation_format'] === 'json') {
+            if ($this->readJson($dataset['evaluation_path']) === []) {
+                return false;
+            }
+        } elseif ($this->readCsv($dataset['evaluation_path']) === []) {
+            return false;
+        }
+
+        if ($this->readConfusionCsv($dataset['confusion_path']) === []) {
+            return false;
+        }
+
+        return $this->predictionRowsAreValid(
+            $this->readCsv($dataset['prediction_path']),
+            $dataset['prediction_period'],
+            $dataset['experimental'],
+            $dataset['model_identifier']
+        );
+    }
+
+    private function predictionRowsAreValid(
+        array $rows,
+        string $expectedMonth,
+        bool $experimental,
+        string $expectedModelIdentifier
+    ): bool {
+        if ($rows === [] || count($rows) !== 80) {
+            return false;
+        }
+
+        $months = [];
+        $barangays = [];
+
+        foreach ($rows as $row) {
+            $month = trim((string) ($row['prediction_for_month'] ?? ''));
+            $risk = ucfirst(strtolower(trim(
+                (string) ($row['predicted_risk_level'] ?? '')
+            )));
+
+            if (
+                trim((string) ($row['barangay'] ?? '')) === '' ||
+                $month !== $expectedMonth ||
+                !in_array($risk, ['Low', 'Medium', 'High'], true)
+            ) {
+                return false;
+            }
+
+            if ($experimental && (
+                ($row['input_feature_month'] ?? '') !== '2026-06' ||
+                ($row['model_id'] ?? '') !== $expectedModelIdentifier ||
+                filter_var($row['experimental'] ?? false, FILTER_VALIDATE_BOOLEAN) !== true
+            )) {
+                return false;
+            }
+
+            $months[$month] = true;
+            $barangays[trim((string) $row['barangay'])] = true;
+        }
+
+        return count($months) === 1 && count($barangays) === 80;
+    }
+
+    private function readJson(string $path): array
+    {
+        if (!is_file($path) || !is_readable($path)) {
+            return [];
+        }
+
+        $contents = file_get_contents($path);
+
+        if ($contents === false) {
+            return [];
+        }
+
+        $decoded = json_decode($contents, true);
+
+        return json_last_error() === JSON_ERROR_NONE &&
+            is_array($decoded)
+            ? $decoded
+            : [];
+    }
+
+    private function evaluationRowsFromJson(array $payload): array
+    {
+        $rows = [];
+
+        foreach (($payload['metrics']['per_class'] ?? []) as $class => $values) {
+            if (!in_array($class, ['Low', 'Medium', 'High'], true)) {
+                continue;
+            }
+
+            $rows[] = [
+                'class' => $class,
+                'precision' => $this->toNumber($values['precision'] ?? null),
+                'recall' => $this->toNumber($values['recall'] ?? null),
+                'f1_score' => $this->toNumber($values['f1-score'] ?? null),
+                'support' => $this->toNumber($values['support'] ?? null),
+            ];
+        }
+
+        return $rows;
+    }
+
+    private function readConfusionCsv(string $path): array
+    {
+        $rows = $this->readCsv($path);
+
+        foreach ($rows as &$row) {
+            if (
+                ($row['actual_class'] ?? '') === '' &&
+                isset($row[''])
+            ) {
+                $row['actual_class'] = $row[''];
+            }
+        }
+
+        unset($row);
+
+        return $rows;
     }
 
     /*

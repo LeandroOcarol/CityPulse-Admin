@@ -11,9 +11,15 @@ class AdminAuthController extends Controller
 {
     public function showLogin()
     {
-        if (session()->has('admin_user')) {
+        if ($this->hasValidAdminSession()) {
             return redirect()->route('admin.dashboard');
         }
+
+        session()->forget([
+            'admin_user',
+            'supabase_access_token',
+            'supabase_token_expires_at',
+        ]);
 
         return view('admin.login');
     }
@@ -108,6 +114,34 @@ class AdminAuthController extends Controller
                     ]);
             }
 
+            $tokenExpiresAt = $authData['expires_at'] ?? null;
+
+            if (!is_numeric($tokenExpiresAt)) {
+                $expiresIn = $authData['expires_in'] ?? null;
+
+                if (is_numeric($expiresIn) && (int) $expiresIn > 0) {
+                    $tokenExpiresAt = now()->timestamp + (int) $expiresIn;
+                }
+            }
+
+            if (!is_numeric($tokenExpiresAt) || (int) $tokenExpiresAt <= now()->timestamp) {
+                return back()
+                    ->withInput($request->only('email'))
+                    ->withErrors([
+                        'email' => 'Unable to establish a valid authentication session.',
+                    ]);
+            }
+
+            $accessToken = $authData['access_token'] ?? null;
+
+            if (!is_string($accessToken) || trim($accessToken) === '') {
+                return back()
+                    ->withInput($request->only('email'))
+                    ->withErrors([
+                        'email' => 'Unable to establish a valid authentication session.',
+                    ]);
+            }
+
             $request->session()->regenerate();
 
             session([
@@ -118,7 +152,8 @@ class AdminAuthController extends Controller
                     'last_name' => $profile->last_name ?? '',
                     'role' => $profile->role,
                 ],
-                'supabase_access_token' => $authData['access_token'] ?? null,
+                'supabase_access_token' => $accessToken,
+                'supabase_token_expires_at' => (int) $tokenExpiresAt,
             ]);
 
             return redirect()->route('admin.dashboard');
@@ -148,11 +183,22 @@ class AdminAuthController extends Controller
         $request->session()->forget([
             'admin_user',
             'supabase_access_token',
+            'supabase_token_expires_at',
         ]);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('admin.login');
+    }
+
+    private function hasValidAdminSession(): bool
+    {
+        $admin = session('admin_user');
+        $expiresAt = session('supabase_token_expires_at');
+
+        return strtolower(trim((string) data_get($admin, 'role', ''))) === 'admin' &&
+            is_numeric($expiresAt) &&
+            (int) $expiresAt > now()->timestamp;
     }
 }

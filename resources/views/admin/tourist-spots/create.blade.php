@@ -365,7 +365,11 @@
 
         </div>
 
-   @push('scripts')
+</form>
+
+@endsection
+
+@push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const photoInput = document.getElementById('spot_photo');
@@ -388,7 +392,4 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
-@endpush
-    </script>
-
 @endpush

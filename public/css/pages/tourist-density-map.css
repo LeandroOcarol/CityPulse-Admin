@@ -625,3 +625,363 @@
     }
 
 }
+
+/* =========================================
+   DENSITY PAGE DETAILS
+========================================= */
++    .tourist-density-map-page .content {
+        padding: 24px;
+    }
+
+    .tourist-density-map-page .live-map-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+
+    .tourist-density-map-page .live-map-header h1 {
+        margin: 0;
+        font-size: 26px;
+        font-weight: 700;
+        color: #162b20;
+    }
+
+    .density-privacy-notice {
+        background: #eef7f0;
+        color: #285b3c;
+        border: 1px solid #d1e7d6;
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin-bottom: 20px;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .density-privacy-notice strong {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 13px;
+    }
+
+    .tourist-density-map-page .live-map-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 15px;
+        margin-bottom: 20px;
+    }
+
+    .tourist-density-map-page .live-map-summary-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        min-height: 100px;
+        background: #fff;
+        border: 1px solid #e1e8e3;
+        border-left: 4px solid #198b46;
+        border-radius: 10px;
+        padding: 18px;
+        box-shadow: 0 2px 7px rgba(0,0,0,.025);
+    }
+
+    .tourist-density-map-page .live-map-summary-card span {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        color: #657569;
+    }
+
+    .tourist-density-map-page .live-map-summary-card strong {
+        font-size: 28px;
+        font-weight: 750;
+        color: #168442;
+    }
+
+    .density-main-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 290px;
+        align-items: start;
+        gap: 18px;
+    }
+
+    .tourist-density-map-page .live-map-card {
+        display: block;
+        min-width: 0;
+        border: 1px solid #e1e8e3;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(0,0,0,.025);
+    }
+
+    .tourist-density-map-page .live-map-card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 17px 20px;
+        border-bottom: 1px solid #e8eee9;
+    }
+
+    .tourist-density-map-page .live-map-card-header h2 {
+        margin: 0 0 5px;
+        font-size: 16px;
+        color: #172b21;
+    }
+
+    .density-muted {
+        font-size: 12px;
+        line-height: 1.5;
+        color: #768578;
+    }
+
+    .density-time-pill {
+        flex-shrink: 0;
+        padding: 7px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 20px;
+        background: #edf7f0;
+        color: #17673a;
+    }
+
+    .tourist-density-map-page #touristMap {
+        display: block;
+        width: 100%;
+        height: 510px;
+        min-height: 510px;
+        border: 0;
+    }
+
+    .density-map-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 13px 18px;
+        border-top: 1px solid #e8eee9;
+        background: #fff;
+    }
+
+    .density-legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .density-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: #526657;
+        white-space: nowrap;
+    }
+
+    .density-dot {
+        width: 10px;
+        height: 10px;
+        display: inline-block;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    .density-dot-low { background: #48aa6d; }
+    .density-dot-medium { background: #f1b23c; }
+    .density-dot-high { background: #dc5144; }
+    .density-dot-spot { background: #2563eb; }
+    .density-dot-zone { background: #198b46; }
+
+    .density-side-column {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-width: 0;
+    }
+
+    .tourist-density-map-page .live-tourist-list-card,
+    .density-info-card {
+        border: 1px solid #e1e8e3;
+        border-radius: 12px;
+        background: #fff;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0,0,0,.025);
+    }
+
+    .tourist-density-map-page .live-tourist-list-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 17px;
+        border-bottom: 1px solid #e8eee9;
+    }
+
+    .tourist-density-map-page .live-tourist-list-header h2,
+    .density-info-card h2 {
+        margin: 0;
+        font-size: 15px;
+        color: #1b3024;
+    }
+
+    .tourist-density-map-page .live-tourist-list-header span {
+        color: #778578;
+        font-size: 11px;
+    }
+
+    .tourist-density-map-page .live-tourist-list {
+        max-height: 365px;
+        overflow-y: auto;
+    }
+
+    .density-empty-state {
+        text-align: center;
+        padding: 32px 20px;
+    }
+
+    .density-empty-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 50px;
+        height: 50px;
+        margin: 0 auto 14px;
+        border-radius: 50%;
+        background: #eef7f0;
+        color: #198b46;
+        font-size: 24px;
+    }
+
+    .density-empty-state strong {
+        display: block;
+        font-size: 14px;
+        margin-bottom: 8px;
+        color: #254e34;
+    }
+
+    .density-empty-state p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.7;
+        color: #728075;
+    }
+
+    .density-area-item {
+        padding: 14px 16px;
+        border-bottom: 1px solid #edf0ee;
+    }
+
+    .density-area-heading {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+        font-size: 12px;
+    }
+
+    .density-area-heading strong {
+        color: #225535;
+    }
+
+    .density-bar-background {
+        height: 8px;
+        background: #e8f0ea;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .density-bar-fill {
+        height: 100%;
+        background: #299957;
+        border-radius: 8px;
+    }
+
+    .density-info-card {
+        padding: 18px;
+    }
+
+    .density-info-card h2 {
+        margin-bottom: 12px;
+    }
+
+    .density-info-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 0;
+        border-bottom: 1px solid #edf0ee;
+        font-size: 12px;
+    }
+
+    .density-info-row:last-child {
+        border-bottom: 0;
+    }
+
+    .density-info-row span {
+        color: #708074;
+    }
+
+    .density-info-row strong {
+        color: #264c34;
+        text-align: right;
+    }
+
+    .density-map-popup,
+    .map-popup {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 5px;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .density-map-popup strong,
+    .map-popup strong {
+        color: #17663a;
+        font-size: 13px;
+    }
+
+    @media (max-width: 1100px) {
+        .density-main-layout {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .density-side-column {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 720px) {
+        .tourist-density-map-page .content {
+            padding: 14px;
+        }
+
+        .tourist-density-map-page .live-map-summary {
+            grid-template-columns: 1fr;
+        }
+
+        .density-side-column {
+            grid-template-columns: 1fr;
+        }
+
+        .tourist-density-map-page .live-map-header {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .tourist-density-map-page #touristMap {
+            height: 390px;
+            min-height: 390px;
+        }
+
+        .density-time-pill {
+            display: none;
+        }
+    }

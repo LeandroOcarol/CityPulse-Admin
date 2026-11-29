@@ -4,18 +4,6 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/pages/tourist-account-show.css') }}">
-<style>
-.tourist-profile-avatar img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-.tourist-show-status-form button:disabled {
-    opacity: .65;
-    cursor: wait;
-}
-</style>
 @endpush
 
 @section('content')

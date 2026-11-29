@@ -34,7 +34,8 @@ body {
 
     background: var(--white);
 
-    border-right: none;
+    border-right: 1px solid var(--border-gray);
+    box-shadow: 4px 0 20px rgba(23, 56, 45, 0.025);
 
     z-index: 100;
 }
@@ -53,7 +54,7 @@ body {
 
     gap: 11px;
 
-    padding: 0 20px;
+    padding: 0 22px;
 
     border-bottom: 1px solid var(--border-gray);
 }
@@ -68,9 +69,9 @@ body {
     align-items: center;
     justify-content: center;
 
-    border-radius: 9px;
+    border-radius: 11px;
 
-    background: var(--primary-green);
+    background: var(--dark-green);
 
     color: var(--white);
 
@@ -107,7 +108,7 @@ body {
 
     min-height: 0;
 
-    padding: 12px 10px 20px;
+    padding: 18px 12px 24px;
 
     overflow-y: auto;
     overflow-x: hidden;
@@ -115,17 +116,17 @@ body {
 
 .menu-item {
     width: 100%;
-    min-height: 42px;
+    min-height: 44px;
 
     display: flex;
     align-items: center;
 
-    margin-bottom: 3px;
+    margin-bottom: 4px;
 
     padding: 0 14px;
 
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-small);
 
     background: transparent;
 
@@ -138,9 +139,26 @@ body {
 
     cursor: pointer;
 
-    transition:
-        background 0.2s ease,
-        color 0.2s ease;
+    transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.menu-item-icon {
+    width: 20px;
+    height: 20px;
+    margin-right: 11px;
+    flex: 0 0 20px;
+    color: var(--secondary-text);
+}
+
+.menu-item-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
 }
 
 .menu-item:hover {
@@ -153,6 +171,12 @@ body {
     color: var(--primary-green);
 
     font-weight: 700;
+    box-shadow: inset 3px 0 0 var(--primary-green);
+}
+
+.menu-item:hover .menu-item-icon,
+.menu-item.active .menu-item-icon {
+    color: currentColor;
 }
 
 
@@ -161,7 +185,7 @@ body {
 ========================================= */
 
 .menu-title {
-    margin: 20px 14px 8px;
+    margin: 26px 14px 9px;
 
     color: var(--secondary-text);
 
@@ -216,13 +240,39 @@ body {
     align-items: center;
     justify-content: space-between;
 
-    padding: 0 28px;
+    padding: 0 var(--content-gutter);
 
     background: var(--white);
 
     border-bottom: 1px solid var(--border-gray);
 
     z-index: 50;
+}
+
+.topbar-menu-toggle {
+    display: none;
+    width: 40px;
+    height: 40px;
+    margin-right: 10px;
+    padding: 8px;
+    border: 1px solid var(--border-gray);
+    border-radius: var(--radius-small);
+    background: var(--white);
+    color: var(--primary-text);
+    cursor: pointer;
+}
+
+.topbar-menu-toggle svg {
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2;
+}
+
+.sidebar-overlay {
+    display: none;
 }
 
 .topbar-spacer {
@@ -300,6 +350,10 @@ body {
     overflow-x: hidden;
 }
 
+.content > * {
+    max-width: 1600px;
+}
+
 
 /* =========================================
    RESPONSIVE
@@ -308,7 +362,7 @@ body {
 @media (max-width: 900px) {
 
     :root {
-        --sidebar-width: 220px;
+        --sidebar-width: 232px;
     }
 
     .topbar {
@@ -320,7 +374,48 @@ body {
 @media (max-width: 700px) {
 
     :root {
-        --sidebar-width: 190px;
+        --sidebar-width: 252px;
+    }
+
+    body.sidebar-open {
+        overflow: hidden;
+    }
+
+    .sidebar {
+        transform: translateX(-102%);
+        transition: transform 0.2s ease;
+        box-shadow: 10px 0 30px rgba(23, 56, 45, 0.14);
+    }
+
+    body.sidebar-open .sidebar {
+        transform: translateX(0);
+    }
+
+    .sidebar-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        display: block;
+        visibility: hidden;
+        background: rgba(23, 56, 45, 0.35);
+        opacity: 0;
+        transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    body.sidebar-open .sidebar-overlay {
+        visibility: visible;
+        opacity: 1;
+    }
+
+    .main {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .topbar-menu-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
     .sidebar-brand {
@@ -331,11 +426,16 @@ body {
         font-size: 16px;
     }
 
-    .topbar {
-        padding: 0 16px;
-    }
+    .topbar { padding: 0 16px; }
 
     .topbar-admin-role {
         display: none;
+    }
+
+    .topbar-admin-name {
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }

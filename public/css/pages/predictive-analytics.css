@@ -1,0 +1,558 @@
+    .predictive-analytics-page .content {
+        padding: 24px;
+    }
+
+    .predictive-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+
+    .predictive-header h1 {
+        font-size: 26px;
+        font-weight: 700;
+        color: #192f22;
+        margin: 0;
+    }
+
+    .predictive-status {
+        display: inline-flex;
+        align-items: center;
+        padding: 9px 14px;
+        border-radius: 20px;
+        background: #edf7f0;
+        border: 1px solid #d0e7d7;
+        color: #22663b;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .predictive-status.warning {
+        background: #fff8e9;
+        color: #8a621b;
+        border-color: #f3dfb4;
+    }
+
+    .predictive-notice {
+        background: #eef7f0;
+        border: 1px solid #d0e6d5;
+        border-radius: 10px;
+        padding: 16px 18px;
+        margin-bottom: 22px;
+        font-size: 13px;
+        line-height: 1.8;
+        color: #2b5a3b;
+    }
+
+    .predictive-notice strong {
+        font-weight: 700;
+    }
+
+    .predictive-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+
+    .predictive-summary-card {
+        background: #fff;
+        border: 1px solid #e1e8e3;
+        border-left: 4px solid #198b46;
+        border-radius: 11px;
+        padding: 22px 20px;
+        min-height: 118px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 13px;
+    }
+
+    .predictive-summary-card.high {
+        border-left-color: #d46c64;
+    }
+
+    .predictive-summary-card.medium {
+        border-left-color: #e4b04d;
+    }
+
+    .predictive-summary-card.low {
+        border-left-color: #239857;
+    }
+
+    .predictive-summary-card span {
+        color: #66796b;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .4px;
+    }
+
+    .predictive-summary-card strong {
+        font-size: 30px;
+        font-weight: 700;
+        color: #178542;
+    }
+
+    .predictive-summary-card.high strong {
+        color: #bc514a;
+    }
+
+    .predictive-summary-card.medium strong {
+        color: #b98222;
+    }
+
+    .predictive-summary-card.low strong {
+        color: #198b46;
+    }
+
+    .predictive-summary-card small {
+        color: #819084;
+        font-size: 11px;
+    }
+
+    .predictive-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .predictive-card {
+        background: #fff;
+        border: 1px solid #e1e8e3;
+        border-radius: 12px;
+        overflow: hidden;
+        min-width: 0;
+        box-shadow: 0 2px 8px rgba(0,0,0,.025);
+    }
+
+    .predictive-full-width {
+        grid-column: 1 / -1;
+    }
+
+    .predictive-card-header {
+        padding: 18px 20px;
+        border-bottom: 1px solid #edf0ee;
+    }
+
+    .predictive-card-header h2 {
+        font-size: 16px;
+        color: #1b3024;
+        margin: 0 0 5px;
+        font-weight: 700;
+    }
+
+    .predictive-card-header span {
+        font-size: 12px;
+        color: #728075;
+        line-height: 1.6;
+    }
+
+    .predictive-card-body {
+        padding: 20px;
+    }
+
+    .predictive-dataset-form {
+        display: flex;
+        align-items: end;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .predictive-dataset-form label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        color: #315a3e;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .predictive-dataset-form select {
+        min-width: 280px;
+        padding: 11px 13px;
+        border: 1px solid #dce7df;
+        border-radius: 8px;
+        background: #fff;
+        color: #284a35;
+        font: inherit;
+    }
+
+    .predictive-dataset-button {
+        min-height: 42px;
+        padding: 0 16px;
+        border: 1px solid #198b46;
+        border-radius: 8px;
+        background: #198b46;
+        color: #fff;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .predictive-dataset-button:hover {
+        background: #13733a;
+    }
+
+    .predictive-dataset-button:focus-visible,
+    .predictive-dataset-form select:focus-visible {
+        outline: 3px solid rgba(25, 139, 70, .2);
+        outline-offset: 2px;
+    }
+
+    .predictive-status-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 24px;
+    }
+
+    .predictive-status-grid .predictive-info-row {
+        min-height: 46px;
+        padding: 10px 0;
+    }
+
+    .predictive-readiness-note {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid #f0d9a8;
+        border-radius: 8px;
+        background: #fff9eb;
+        color: #795219;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .predictive-notice {
+        margin-bottom: 18px;
+    }
+
+    .predictive-notice p {
+        margin: 6px 0 0;
+    }
+
+    /* Risk Distribution */
+
+    .predictive-risk-row {
+        margin-bottom: 24px;
+    }
+
+    .predictive-risk-row:last-child {
+        margin-bottom: 0;
+    }
+
+    .predictive-risk-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 10px;
+        font-size: 13px;
+    }
+
+    .predictive-risk-heading strong {
+        color: #253c2d;
+    }
+
+    .predictive-risk-heading span {
+        color: #718075;
+        font-size: 12px;
+    }
+
+    .predictive-risk-track {
+        width: 100%;
+        height: 14px;
+        background: #edf1ee;
+        border-radius: 20px;
+        overflow: hidden;
+    }
+
+    .predictive-risk-fill {
+        height: 100%;
+        border-radius: 20px;
+        transition: width .25s ease;
+    }
+
+    .predictive-risk-fill.high {
+        background: #d46c64;
+    }
+
+    .predictive-risk-fill.medium {
+        background: #e4b04d;
+    }
+
+    .predictive-risk-fill.low {
+        background: #239857;
+    }
+
+    /* Overview */
+
+    .predictive-info-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 0;
+        border-bottom: 1px solid #edf0ee;
+        font-size: 13px;
+    }
+
+    .predictive-info-row:last-child {
+        border-bottom: none;
+    }
+
+    .predictive-info-row span {
+        color: #748176;
+    }
+
+    .predictive-info-row strong {
+        color: #285438;
+        text-align: right;
+    }
+
+    .predictive-description {
+        margin: 15px 0 0;
+        color: #748176;
+        font-size: 12px;
+        line-height: 1.8;
+    }
+
+    /* Barangay Search and Filter */
+
+    .predictive-toolbar {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+
+    .predictive-search,
+    .predictive-filter {
+        background: #fff;
+        border: 1px solid #dce7df;
+        border-radius: 8px;
+        padding: 11px 13px;
+        font-size: 13px;
+        color: #284a35;
+        outline: none;
+    }
+
+    .predictive-search {
+        flex: 1;
+        min-width: 220px;
+    }
+
+    .predictive-filter {
+        min-width: 170px;
+    }
+
+    .predictive-search:focus,
+    .predictive-filter:focus {
+        border-color: #198b46;
+        box-shadow: 0 0 0 3px rgba(25,139,70,.08);
+    }
+
+    /* Scrollable Barangay Prediction Table */
+
+    .predictive-table-wrapper {
+        width: 100%;
+        max-height: 420px;
+        overflow-y: auto;
+        overflow-x: auto;
+        border: 1px solid #e2ebe5;
+        border-radius: 9px;
+        scrollbar-width: thin;
+        scrollbar-color: #a7c9b2 #f2f6f3;
+        position: relative;
+    }
+
+    .predictive-table-wrapper::-webkit-scrollbar {
+        width: 9px;
+        height: 9px;
+    }
+
+    .predictive-table-wrapper::-webkit-scrollbar-track {
+        background: #f2f6f3;
+        border-radius: 8px;
+    }
+
+    .predictive-table-wrapper::-webkit-scrollbar-thumb {
+        background: #a7c9b2;
+        border-radius: 8px;
+        border: 2px solid #f2f6f3;
+    }
+
+    .predictive-table-wrapper::-webkit-scrollbar-thumb:hover {
+        background: #6aa980;
+    }
+
+    .predictive-table {
+        width: 100%;
+        min-width: 850px;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 12px;
+        text-align: left;
+    }
+
+    .predictive-table thead {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+    }
+
+    .predictive-table th {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: #f3f8f5;
+        color: #315a3e;
+        padding: 13px 12px;
+        border-bottom: 1px solid #dce9df;
+        white-space: nowrap;
+        font-weight: 700;
+    }
+
+    .predictive-table td {
+        padding: 14px 12px;
+        border-bottom: 1px solid #edf0ee;
+        color: #385043;
+        white-space: nowrap;
+        background: #fff;
+    }
+
+    .predictive-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .predictive-table tbody tr:hover td {
+        background: #fafcfb;
+    }
+
+    /* Risk Badges */
+
+    .predictive-risk-badge {
+        display: inline-block;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .predictive-risk-badge.high {
+        background: #fcebea;
+        color: #ac4640;
+    }
+
+    .predictive-risk-badge.medium {
+        background: #fff4dc;
+        color: #99650d;
+    }
+
+    .predictive-risk-badge.low {
+        background: #e7f6ec;
+        color: #197943;
+    }
+
+    .predictive-directory-summary {
+        font-size: 12px;
+        color: #728075;
+        margin-top: 12px;
+    }
+
+    .predictive-scroll-hint {
+        margin: 0 0 10px;
+        color: #718075;
+        font-size: 11px;
+    }
+
+    .predictive-empty {
+        padding: 25px;
+        text-align: center;
+        font-size: 13px;
+        color: #758378;
+    }
+
+    .predictive-empty[hidden] {
+        display: none !important;
+    }
+
+    .predictive-placeholder {
+        min-height: 160px;
+        border: 1px dashed #d6e5da;
+        border-radius: 10px;
+        background: #fafcfb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 10px;
+        color: #708075;
+        font-size: 12px;
+        padding: 20px;
+        line-height: 1.7;
+    }
+
+    .predictive-placeholder strong {
+        color: #2d593c;
+        font-size: 14px;
+    }
+
+    @media (max-width: 1100px) {
+        .predictive-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 720px) {
+        .predictive-analytics-page .content {
+            padding: 14px;
+        }
+
+        .predictive-summary,
+        .predictive-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .predictive-full-width {
+            grid-column: auto;
+        }
+
+        .predictive-header h1 {
+            font-size: 22px;
+        }
+
+        .predictive-search,
+        .predictive-filter {
+            width: 100%;
+        }
+
+        .predictive-dataset-form,
+        .predictive-status-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .predictive-dataset-form {
+            display: grid;
+            align-items: stretch;
+        }
+
+        .predictive-dataset-form select,
+        .predictive-dataset-button {
+            width: 100%;
+        }
+
+        .predictive-summary-card {
+            min-height: 105px;
+        }
+
+        .predictive-table-wrapper {
+            max-height: 380px;
+        }
+    }
