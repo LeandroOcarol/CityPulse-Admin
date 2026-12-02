@@ -61,7 +61,7 @@
             </span>
         @else
             <span class="predictive-status">
-                July Baseline Loaded
+                {{ $datasetType ?? 'Forecast' }} Loaded
             </span>
         @endif
     @else
@@ -111,6 +111,8 @@
                         @selected(($datasetKey ?? 'july') === $key)
                     >
                         {{ $availableDataset['label'] }}
+                        · {{ $availableDataset['dataset_type'] }}
+                        · {{ $availableDataset['model_identifier'] }}
                     </option>
                 @endforeach
             </select>
@@ -161,10 +163,10 @@
             </div>
 
             <div class="predictive-info-row">
-                <span>Historical Test Accuracy</span>
+                <span>{{ ($isExperimentalDataset ?? false) ? 'Historical Evaluation (not validated)' : 'Historical Test Accuracy' }}</span>
                 <strong>
                     {{ $accuracyPercentage !== null
-                        ? number_format($accuracyPercentage, 2) . '%'
+                        ? (($isExperimentalDataset ?? false) ? 'Not verified' : number_format($accuracyPercentage, 2) . '%')
                         : 'Unavailable' }}
                 </strong>
             </div>
@@ -177,6 +179,21 @@
             <div class="predictive-info-row">
                 <span>Geographic Validation</span>
                 <strong>{{ $geographicValidationStatus }}</strong>
+            </div>
+
+            <div class="predictive-info-row">
+                <span>Geographic Areas</span>
+                <strong>{{ number_format($geographicAreaCount ?? 0) }}</strong>
+            </div>
+
+            <div class="predictive-info-row">
+                <span>Functional Verification</span>
+                <strong>{{ $functionalVerificationStatus ?? 'Unavailable' }}</strong>
+            </div>
+
+            <div class="predictive-info-row">
+                <span>Predictive Validation</span>
+                <strong>{{ $predictiveValidationStatus ?? 'Unavailable' }}</strong>
             </div>
 
         </div>
@@ -204,11 +221,11 @@
     <p class="predictive-notice-status">
         {{ ($isExperimentalDataset ?? false)
             ? 'Experimental / non-deployable; not verified current safety conditions.'
-            : 'July 2026 baseline.' }}
+            : ($datasetType ?? 'Forecast dataset') . '.' }}
     </p>
     <p>
         Forecasts are estimates, not observed crime incidents.
-        Historical test accuracy is not future forecast accuracy.
+        Historical evaluation figures are not future forecast accuracy; the December experimental evaluation used a flawed temporal split and is not valid predictive validation.
         Official geographic mapping remains unverified.
         Experimental predictions are not deployed to Supabase or
         Android Safe Route.

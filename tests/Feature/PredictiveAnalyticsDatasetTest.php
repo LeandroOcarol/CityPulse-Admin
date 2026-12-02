@@ -163,7 +163,7 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertOk();
         $response->assertViewHas('datasetKey', 'july');
         $response->assertViewHas('predictionMonth', '2026-07');
-        $response->assertViewHas('datasetError', 'Unknown forecast selection. Showing the July 2026 baseline.');
+        $response->assertViewHas('datasetError', 'Unknown forecast selection. Showing the first available forecast dataset.');
     }
 
     public function test_corrupt_or_missing_prediction_rows_are_rejected(): void

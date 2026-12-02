@@ -2,11 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ForecastRegistry;
 use Illuminate\Support\Facades\Log;
 
 class PredictiveAnalyticsController extends Controller
 {
-    private const MODEL_DIRECTORY = 'app/private/predictive-analytics';
+    private readonly ForecastRegistry $forecastRegistry;
+
+    public function __construct(?ForecastRegistry $forecastRegistry = null)
+    {
+        $this->forecastRegistry = $forecastRegistry ?? new ForecastRegistry();
+    }
 
     public function index()
     {
@@ -14,27 +20,53 @@ class PredictiveAnalyticsController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $directory = storage_path(self::MODEL_DIRECTORY);
+        $datasets = $this->forecastRegistry->all();
 
-        $datasets = $this->datasetDefinitions($directory);
-        $requestedDataset = (string) request()->query('dataset', 'july');
+        if ($datasets === []) {
+            return view('admin.predictive-analytics.index', [
+                'metadata' => [], 'modelName' => null, 'modelType' => null,
+                'trainingRows' => null, 'testRows' => null, 'testTargetMonth' => null,
+                'features' => [], 'riskLabelRule' => [], 'severityWeighting' => [],
+                'modelNotes' => [], 'evaluation' => [], 'confusionMatrix' => [],
+                'predictions' => [], 'predictedBarangays' => 0, 'predictionMonth' => null,
+                'predictionSourceFile' => null, 'riskDistribution' => ['Low' => 0, 'Medium' => 0, 'High' => 0],
+                'riskPercentages' => ['Low' => 0, 'Medium' => 0, 'High' => 0],
+                'averageConfidence' => null, 'fileStatus' => [], 'datasets' => [],
+                'datasetKey' => null, 'datasetError' => 'No valid forecast datasets are registered.',
+                'datasetLabel' => 'Forecast data unavailable', 'datasetType' => 'Unavailable',
+                'inputFeaturePeriod' => null, 'forecastHorizon' => null, 'modelIdentifier' => null,
+                'isExperimentalDataset' => false, 'historicalDataCutoff' => null,
+                'deploymentEligibility' => 'Unavailable', 'geographicValidationStatus' => 'Unavailable',
+                'nextInputFeaturePeriod' => null, 'nextPredictionPeriod' => null,
+                'nextForecastReadiness' => 'Register a validated forecast dataset.',
+                'functionalVerificationStatus' => 'NOT VERIFIED',
+                'predictiveValidationStatus' => 'NOT VERIFIED', 'generationTimestamp' => null,
+                'geographicAreaCount' => 0, 'artifactSha256' => null,
+            ]);
+        }
+
+        $defaultDataset = array_key_first($datasets);
+        $requestedDataset = (string) request()->query('dataset', $defaultDataset ?? '');
         $datasetError = null;
 
         if (! array_key_exists($requestedDataset, $datasets)) {
-            $datasetError = 'Unknown forecast selection. Showing the July 2026 baseline.';
-            $requestedDataset = 'july';
+            $datasetError = 'Unknown forecast selection. Showing the first available forecast dataset.';
+            $requestedDataset = $defaultDataset;
         }
 
         $datasetKey = $requestedDataset;
         $dataset = $datasets[$datasetKey];
 
         if (! $this->datasetFilesAvailable($dataset)) {
-            if ($datasetKey !== 'july') {
-                $datasetError = 'The experimental December forecast files are unavailable or invalid. Showing the July 2026 baseline.';
-                $datasetKey = 'july';
+            $datasetError = 'The selected forecast files are unavailable or invalid.';
+            $availableDatasetKey = collect($datasets)
+                ->filter(fn (array $available): bool => $this->datasetFilesAvailable($available))
+                ->keys()
+                ->first();
+
+            if ($availableDatasetKey !== null && $availableDatasetKey !== $datasetKey) {
+                $datasetKey = $availableDatasetKey;
                 $dataset = $datasets[$datasetKey];
-            } else {
-                $datasetError = 'The July 2026 baseline files are unavailable or invalid.';
             }
         }
 
@@ -65,15 +97,17 @@ class PredictiveAnalyticsController extends Controller
             }
         }
 
-        if ($datasetKey === 'december_2026') {
+        if (($dataset['metadata_source'] ?? null) === 'evaluation') {
             $experiment = $this->readJson($dataset['evaluation_path']);
 
             $metadata = [
-                'model_name' => 'CityPulse Random Forest — Experimental Six-Month Forecast',
+                'model_name' => $dataset['label'] ?? 'Experimental forecast dataset',
                 'model_type' => 'RandomForestClassifier',
                 'training_rows' => $experiment['final_model_training_rows'] ?? null,
                 'test_rows' => $experiment['test_rows'] ?? null,
-                'test_target_month' => '2026-01 to 2026-06',
+                'test_target_month' => isset($experiment['test_target_months'])
+                    ? implode(' to ', $experiment['test_target_months'])
+                    : null,
                 'accuracy' => $experiment['metrics']['accuracy'] ?? null,
                 'features' => $experiment['features'] ?? [],
                 'risk_label_rule' => [],
@@ -222,11 +256,19 @@ class PredictiveAnalyticsController extends Controller
         $predictionPath = $dataset['prediction_path'];
         $predictionRows = $this->readCsv($predictionPath);
 
+        // An artifact-level experimental marker is authoritative. Registry text
+        // cannot turn an experimental export into an approved forecast.
+        $artifactMarkedExperimental = collect($predictionRows)->contains(
+            static fn (array $row): bool => filter_var($row['experimental'] ?? false, FILTER_VALIDATE_BOOLEAN) === true
+        );
+        if ($artifactMarkedExperimental) {
+            $dataset['experimental'] = true;
+            $dataset['predictive_validation_status'] = 'NOT VERIFIED';
+        }
+
         if (! $this->predictionRowsAreValid(
             $predictionRows,
-            $dataset['prediction_period'],
-            $dataset['experimental'],
-            $dataset['model_identifier']
+            $dataset
         )) {
             $predictionPath = null;
             $predictionRows = [];
@@ -470,11 +512,23 @@ class PredictiveAnalyticsController extends Controller
             'nextInputFeaturePeriod' => $dataset['next_input_feature_period'],
             'nextPredictionPeriod' => $dataset['next_prediction_period'],
             'nextForecastReadiness' => $dataset['next_forecast_readiness'],
+            'functionalVerificationStatus' => $dataset['functional_verification_status'],
+            'predictiveValidationStatus' => $dataset['predictive_validation_status'],
+            'generationTimestamp' => $dataset['generation_timestamp'],
+            'geographicAreaCount' => $dataset['geographic_area_count'],
+            'artifactSha256' => $dataset['artifact_sha256'],
         ]);
     }
 
     private function datasetDefinitions(string $directory): array
     {
+        // Kept as a compatibility shim for callers from older local tooling.
+        return $this->forecastRegistry->all();
+
+        /*
+         * Historical inline definitions are retained below only as source
+         * context for the migration. Runtime inventory comes from the registry.
+         *
         $experimentalDirectory = $directory .
             '/experimental-december-2026';
 
@@ -528,6 +582,7 @@ class PredictiveAnalyticsController extends Controller
                 'next_forecast_readiness' => 'Not ready — verified July 2026 crime inputs are unavailable.',
             ],
         ];
+        */
     }
 
     private function datasetFilesAvailable(array $dataset): bool
@@ -555,21 +610,33 @@ class PredictiveAnalyticsController extends Controller
             return false;
         }
 
-        return $this->predictionRowsAreValid(
-            $this->readCsv($dataset['prediction_path']),
-            $dataset['prediction_period'],
-            $dataset['experimental'],
-            $dataset['model_identifier']
-        );
+        return $this->forecastRegistry->artifactIsValid($dataset)
+            && $this->predictionRowsAreValid(
+                $this->readCsv($dataset['prediction_path']),
+                $dataset
+            );
     }
 
     private function predictionRowsAreValid(
         array $rows,
-        string $expectedMonth,
-        bool $experimental,
-        string $expectedModelIdentifier
+        array|string $dataset,
+        ?bool $legacyExperimental = null,
+        ?string $legacyModelIdentifier = null,
     ): bool {
-        if ($rows === [] || count($rows) !== 80) {
+        if (is_string($dataset)) {
+            $dataset = [
+                'prediction_period' => $dataset,
+                'geographic_area_count' => 80,
+                'experimental' => $legacyExperimental ?? false,
+                'input_feature_period' => '2026-06',
+                'model_identifier' => $legacyModelIdentifier,
+            ];
+        }
+
+        $expectedMonth = (string) $dataset['prediction_period'];
+        $expectedAreaCount = (int) $dataset['geographic_area_count'];
+
+        if ($rows === [] || count($rows) !== $expectedAreaCount) {
             return false;
         }
 
@@ -590,11 +657,29 @@ class PredictiveAnalyticsController extends Controller
                 return false;
             }
 
-            if ($experimental && (
-                ($row['input_feature_month'] ?? '') !== '2026-06' ||
-                ($row['model_id'] ?? '') !== $expectedModelIdentifier ||
+            if (($dataset['experimental'] ?? false) && (
+                ($row['input_feature_month'] ?? '') !== $dataset['input_feature_period'] ||
+                ($row['model_id'] ?? '') !== $dataset['model_identifier'] ||
                 filter_var($row['experimental'] ?? false, FILTER_VALIDATE_BOOLEAN) !== true
             )) {
+                return false;
+            }
+
+            $probabilityColumns = array_values(array_filter(
+                array_keys($row),
+                static fn (string $key): bool => str_starts_with($key, 'prob_')
+            ));
+
+            foreach ($probabilityColumns as $column) {
+                if (! is_numeric($row[$column]) || (float) $row[$column] < 0 || (float) $row[$column] > 1) {
+                    return false;
+                }
+            }
+
+            if ($probabilityColumns !== [] && abs(array_sum(array_map(
+                static fn (string $column): float => (float) $row[$column],
+                $probabilityColumns
+            )) - 1.0) > 0.01) {
                 return false;
             }
 
@@ -602,7 +687,22 @@ class PredictiveAnalyticsController extends Controller
             $barangays[trim((string) $row['barangay'])] = true;
         }
 
-        return count($months) === 1 && count($barangays) === 80;
+        if (count($months) !== 1 || count($barangays) !== $expectedAreaCount) {
+            return false;
+        }
+
+        if (isset($dataset['geographic_area_labels'])) {
+            $expectedLabels = array_values(array_unique(array_map(
+                static fn ($label) => trim((string) $label),
+                $dataset['geographic_area_labels']
+            )));
+            $actualLabels = array_keys($barangays);
+            sort($expectedLabels);
+            sort($actualLabels);
+            return $expectedLabels === $actualLabels;
+        }
+
+        return true;
     }
 
     private function readJson(string $path): array

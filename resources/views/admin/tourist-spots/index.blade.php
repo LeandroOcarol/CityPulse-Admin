@@ -309,7 +309,10 @@
 
 
                             <td>
-                                {{ $spot->opening_hours ?? '—' }}
+                                @if(!empty($spot->schedule_status))
+                                    <strong>{{ $spot->schedule_status }}</strong><br>
+                                @endif
+                                {{ $spot->schedule_summary ?? $spot->opening_hours ?? '—' }}
                             </td>
 
 

@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\CrimeRecordController;
+use App\Http\Controllers\DatasetManagementController;
 use App\Http\Controllers\GeofenceZoneController;
 use App\Http\Controllers\IncidentReportController;
 use App\Http\Controllers\PredictiveAnalyticsController;
@@ -98,6 +99,23 @@ Route::get(
     [ReportController::class, 'index']
 )->name('admin.reports.index');
 
+/*
+|--------------------------------------------------------------------------
+| Historical Dataset Management (local staging only)
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/admin/datasets', [DatasetManagementController::class, 'index'])
+    ->name('admin.datasets.index');
+Route::get('/admin/datasets/create', [DatasetManagementController::class, 'create'])
+    ->name('admin.datasets.create');
+Route::post('/admin/datasets', [DatasetManagementController::class, 'store'])
+    ->name('admin.datasets.store');
+Route::get('/admin/datasets/{id}', [DatasetManagementController::class, 'show'])
+    ->whereUuid('id')->name('admin.datasets.show');
+Route::delete('/admin/datasets/{id}', [DatasetManagementController::class, 'discard'])
+    ->whereUuid('id')->name('admin.datasets.discard');
+
 Route::get(
     '/admin/reports/export/pdf',
     [ReportController::class, 'exportPdf']
@@ -185,6 +203,11 @@ Route::patch(
     '/admin/incident-reports/{id}/status',
     [IncidentReportController::class, 'updateStatus']
 )->name('admin.incident-reports.status');
+
+Route::patch(
+    '/admin/incident-reports/{id}/location',
+    [IncidentReportController::class, 'correctLocation']
+)->name('admin.incident-reports.location');
 
 Route::delete(
     '/admin/incident-reports/{id}',

@@ -6,7 +6,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use App\Services\TouristSpotOperatingSchedule;
 use RuntimeException;
 
 class TouristSpotController extends Controller
@@ -111,6 +114,17 @@ class TouristSpotController extends Controller
             ->paginate(8)
             ->withQueryString();
 
+        $scheduleService = app(TouristSpotOperatingSchedule::class);
+        $scheduleRows = $scheduleService->load($touristSpots->getCollection()->pluck('tourist_id')->all());
+        $touristSpots->getCollection()->transform(function ($spot) use ($scheduleService, $scheduleRows) {
+            $rows = $scheduleRows[$spot->tourist_id] ?? [];
+            $spot->schedule_enabled = count($rows) === 7;
+            $spot->schedule_rows = $rows;
+            $spot->schedule_summary = $rows ? $scheduleService->summary($rows) : ($spot->opening_hours ?? null);
+            $spot->schedule_status = $rows ? $scheduleService->currentStatus($rows) : null;
+            return $spot;
+        });
+
         $totalSpots = DB::table('tourist_spots')
             ->count();
 
@@ -161,6 +175,7 @@ class TouristSpotController extends Controller
                 'category' => $category,
                 'status' => $status,
                 'categories' => $categories,
+                'scheduleAvailable' => app(TouristSpotOperatingSchedule::class)->available(),
 
                 'totalSpots' => $totalSpots,
                 'activeSpots' => $activeSpots,
@@ -196,6 +211,7 @@ class TouristSpotController extends Controller
             'admin.tourist-spots.create',
             [
                 'categories' => $categories,
+                'scheduleAvailable' => app(TouristSpotOperatingSchedule::class)->available(),
             ]
         );
     }
@@ -249,6 +265,9 @@ class TouristSpotController extends Controller
                 'max:255',
             ],
 
+            'schedule_enabled' => ['nullable', 'boolean'],
+            'schedule_mode' => ['nullable', 'in:weekly,always,unavailable'],
+
             'latitude' => [
                 'required',
                 'numeric',
@@ -261,6 +280,11 @@ class TouristSpotController extends Controller
                 'between:-180,180',
             ],
         ]);
+
+        $schedule = $this->scheduleRows($request);
+        if ($schedule) {
+            $validated['opening_hours'] = app(TouristSpotOperatingSchedule::class)->summary($schedule);
+        }
 
         try {
 
@@ -281,8 +305,8 @@ class TouristSpotController extends Controller
 
         }
 
-        DB::table('tourist_spots')
-            ->insert([
+        DB::transaction(function () use ($validated, $schedule, &$imageUrl) {
+            $spotId = DB::table('tourist_spots')->insertGetId([
                 'name' =>
                     $validated['name'],
 
@@ -319,7 +343,10 @@ class TouristSpotController extends Controller
 
                 'created_at' =>
                     now(),
-            ]);
+            ], 'tourist_id');
+
+            $this->upsertSchedule($spotId, $schedule);
+        });
 
         return redirect()
             ->route(
@@ -351,6 +378,7 @@ class TouristSpotController extends Controller
             'admin.tourist-spots.show',
             [
                 'spot' => $spot,
+                'scheduleAvailable' => app(TouristSpotOperatingSchedule::class)->available(),
             ]
         );
     }
@@ -387,6 +415,7 @@ class TouristSpotController extends Controller
             [
                 'spot' => $spot,
                 'categories' => $categories,
+                'scheduleAvailable' => app(TouristSpotOperatingSchedule::class)->available(),
             ]
         );
     }
@@ -451,6 +480,9 @@ class TouristSpotController extends Controller
                 'max:255',
             ],
 
+            'schedule_enabled' => ['nullable', 'boolean'],
+            'schedule_mode' => ['nullable', 'in:weekly,always,unavailable'],
+
             'latitude' => [
                 'required',
                 'numeric',
@@ -463,6 +495,15 @@ class TouristSpotController extends Controller
                 'between:-180,180',
             ],
         ]);
+
+        $schedule = $this->scheduleRows($request);
+        if ($schedule) {
+            $validated['opening_hours'] = app(TouristSpotOperatingSchedule::class)->summary($schedule);
+        } elseif (!array_key_exists('opening_hours', $validated)) {
+            // The refined editor omits the legacy input; preserve its value on
+            // unrelated edits until a structured schedule is explicitly saved.
+            $validated['opening_hours'] = $spot->opening_hours;
+        }
 
         try {
 
@@ -483,8 +524,8 @@ class TouristSpotController extends Controller
 
         }
 
-        DB::table('tourist_spots')
-            ->where(
+        DB::transaction(function () use ($validated, $schedule, $id, $imageUrl) {
+            DB::table('tourist_spots')->where(
                 'tourist_id',
                 $id
             )
@@ -520,6 +561,9 @@ class TouristSpotController extends Controller
                     )::extensions.geography"
                 ),
             ]);
+
+            $this->upsertSchedule($id, $schedule);
+        });
 
         return redirect()
             ->route(
@@ -596,6 +640,127 @@ class TouristSpotController extends Controller
         }
 
         return $existingUrl;
+    }
+
+    private function scheduleRows(Request $request): ?array
+    {
+        $mode = $request->input('schedule_mode');
+        if (!$mode && $request->boolean('schedule_enabled')) {
+            $mode = 'weekly';
+        }
+        if (!$mode) {
+            return null;
+        }
+
+        $service = app(TouristSpotOperatingSchedule::class);
+        if (!$service->available()) {
+            throw ValidationException::withMessages([
+                'schedule' => 'Structured schedules are unavailable until the schedule table is deployed.',
+            ]);
+        }
+
+        if ($mode === 'always') {
+            return $service->normalize(collect(range(1, 7))->map(fn ($day) => [
+                'day_of_week' => $day,
+                'status' => 'open',
+                'opens_at' => null,
+                'closes_at' => null,
+                'is_24_hours' => true,
+            ])->all());
+        }
+
+        if ($mode === 'unavailable') {
+            return $service->normalize(collect(range(1, 7))->map(fn ($day) => [
+                'day_of_week' => $day,
+                'status' => 'unknown',
+                'opens_at' => null,
+                'closes_at' => null,
+                'is_24_hours' => false,
+            ])->all());
+        }
+
+        $validator = Validator::make($request->all(), [
+            'schedule' => ['required', 'array', 'size:7'],
+            'schedule.*.day_of_week' => ['required', 'integer', 'between:1,7', 'distinct'],
+            'schedule.*.status' => ['required', 'in:open,closed,24_hours,unknown'],
+            'schedule.*.opens_at' => ['nullable', 'date_format:H:i'],
+            'schedule.*.closes_at' => ['nullable', 'date_format:H:i'],
+            'same_hours' => ['nullable', 'boolean'],
+            'shared_opens_at' => ['nullable', 'date_format:H:i'],
+            'shared_closes_at' => ['nullable', 'date_format:H:i'],
+        ]);
+        $validated = $validator->validate();
+
+        $sameHours = filter_var($validated['same_hours'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($sameHours) {
+            $hasOpenDay = collect($validated['schedule'])->contains(fn ($row) => ($row['status'] ?? null) === 'open');
+            if ($hasOpenDay && (empty($validated['shared_opens_at']) || empty($validated['shared_closes_at']))) {
+                throw ValidationException::withMessages([
+                    'shared_opens_at' => 'Shared opening and closing times are required when open days use the same hours.',
+                ]);
+            }
+        }
+
+        $rows = collect($validated['schedule'])->map(function (array $row) use ($sameHours, $validated): array {
+            $status = $row['status'];
+            $is24 = $status === '24_hours';
+            if ($status === '24_hours') {
+                $status = 'open';
+            }
+            if ($sameHours && $status === 'open' && !$is24) {
+                $row['opens_at'] = $validated['shared_opens_at'];
+                $row['closes_at'] = $validated['shared_closes_at'];
+            }
+            return [
+                'day_of_week' => $row['day_of_week'],
+                'status' => $status,
+                'opens_at' => $row['opens_at'] ?? null,
+                'closes_at' => $row['closes_at'] ?? null,
+                'is_24_hours' => $is24,
+            ];
+        })->all();
+
+        try {
+            return $service->normalize($rows);
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'schedule' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function upsertSchedule($touristId, ?array $rows): void
+    {
+        if (!$rows || !app(TouristSpotOperatingSchedule::class)->available()) {
+            return;
+        }
+
+        foreach ($rows as $row) {
+            DB::table('tourist_spot_operating_hours')->updateOrInsert(
+                [
+                    'tourist_id' => $touristId,
+                    'day_of_week' => $row['day_of_week'],
+                ],
+                [
+                    'schedule_status' => $row['status'],
+                    'opens_at' => $row['opens_at'],
+                    'closes_at' => $row['closes_at'],
+                    'is_24_hours' => $row['is_24_hours'],
+                ]
+            );
+        }
+    }
+
+    private function decorateSpot(object $spot): object
+    {
+        $service = app(TouristSpotOperatingSchedule::class);
+        // `load` returns a map keyed by tourist_id; keep legacy records untouched.
+        $rows = $service->load([(int) $spot->tourist_id])[$spot->tourist_id] ?? [];
+        $spot->schedule_enabled = count($rows) === 7;
+        $spot->schedule_rows = $rows;
+        $spot->schedule_summary = $rows ? $service->summary($rows) : ($spot->opening_hours ?? null);
+        $spot->schedule_status = $rows ? $service->currentStatus($rows) : null;
+        return $spot;
     }
 
 
@@ -774,7 +939,7 @@ class TouristSpotController extends Controller
 
     private function getSpot($id)
     {
-        return DB::table('tourist_spots')
+        $spot = DB::table('tourist_spots')
             ->select(
                 'tourist_id',
                 'name',
@@ -802,5 +967,7 @@ class TouristSpotController extends Controller
                 $id
             )
             ->first();
+
+        return $spot ? $this->decorateSpot($spot) : null;
     }
 }

@@ -1,0 +1,42 @@
+.dataset-header { align-items: flex-start; }
+.dataset-header .btn { flex: 0 0 auto; }
+.eyebrow { color: var(--primary-green); font-size: var(--text-small); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.dataset-card, .dataset-form-card { margin-top: 20px; }
+.dataset-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 20px; }
+.dataset-filters label, .dataset-form-card label { display: grid; gap: 7px; color: var(--primary-text); font-size: var(--text-small); font-weight: 700; }
+.dataset-filters input, .dataset-filters select, .dataset-form-card input { min-height: 42px; border: 1px solid var(--border-gray); border-radius: var(--radius-small); padding: 9px 12px; color: var(--primary-text); background: var(--white); font: inherit; }
+.dataset-filters input { min-width: min(360px, 100%); }
+.dataset-form-card { max-width: 760px; }
+.dataset-form-card form { display: grid; gap: 20px; }
+.form-group { display: grid; gap: 7px; }
+.form-help { margin: 0; color: var(--muted-text); font-size: var(--text-small); }
+.dataset-note, .dataset-message { border: 1px solid var(--border-gray); border-radius: var(--radius-small); padding: 14px 16px; background: var(--light-gray); }
+.dataset-note p { margin: 7px 0 0; color: var(--secondary-text); font-size: var(--text-small); line-height: 1.5; }
+.form-actions, .dataset-review-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.form-actions { justify-content: flex-end; }
+.dataset-table-wrap { width: 100%; overflow-x: auto; }
+.dataset-table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: var(--text-small); }
+.dataset-table th, .dataset-table td { border-bottom: 1px solid var(--border-gray); padding: 13px 12px; text-align: left; vertical-align: top; }
+.dataset-table th { color: var(--secondary-text); font-weight: 700; white-space: nowrap; }
+.dataset-table td strong, .dataset-table td span { display: block; }
+.dataset-table td span { margin-top: 4px; color: var(--muted-text); }
+.dataset-status { display: inline-flex !important; width: fit-content; border-radius: 999px; padding: 4px 9px; background: var(--light-gray); color: var(--primary-text) !important; font-size: 11px; font-weight: 700; text-transform: capitalize; }
+.dataset-status-ready_for_import { background: #e7f5eb; color: var(--primary-green) !important; }
+.dataset-status-validation_failed { background: #fff0ee; color: var(--danger-red) !important; }
+.dataset-status-discarded { background: #eef1ef; color: var(--muted-text) !important; }
+.dataset-empty { padding: 38px 10px; text-align: center; color: var(--secondary-text); }
+.dataset-empty h2 { margin: 0 0 8px; color: var(--primary-text); font-size: var(--heading-medium); }
+.dataset-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+.dataset-stat { display: grid; gap: 8px; }
+.dataset-stat span { color: var(--secondary-text); font-size: var(--text-small); }
+.dataset-stat strong { color: var(--primary-text); font-size: 25px; }
+.dataset-meta { display: grid; grid-template-columns: minmax(160px, .35fr) 1fr; gap: 9px 18px; margin: 20px 0; font-size: var(--text-small); }
+.dataset-meta dt { color: var(--secondary-text); font-weight: 700; }
+.dataset-meta dd { margin: 0; overflow-wrap: anywhere; color: var(--primary-text); }
+.dataset-message { margin: 16px 0; }
+.dataset-message ul { margin: 8px 0 0; padding-left: 20px; }
+.dataset-message-error { border-color: #e9b4ae; background: #fff8f7; }
+.dataset-message-warning { border-color: #ead7a9; background: #fffaf0; }
+.dataset-review-heading h2 { margin: 0 0 8px; }
+@media (max-width: 760px) { .dataset-header, .dataset-review-heading { align-items: stretch; flex-direction: column; } .dataset-header .btn { width: 100%; text-align: center; } .dataset-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dataset-meta { grid-template-columns: 1fr; gap: 4px; } .dataset-meta dd { margin-bottom: 10px; } }
+@media (max-width: 420px) { .dataset-filters > * { width: 100%; } .dataset-filters input { min-width: 0; width: 100%; } .dataset-stat-grid { grid-template-columns: 1fr; } }

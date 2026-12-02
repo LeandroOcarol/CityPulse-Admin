@@ -259,7 +259,7 @@ table thead th {
 /* =========================================
    NOTIFICATION TOPBAR
 ========================================= */
-+.citypulse-notification-wrapper {
+.citypulse-notification-wrapper {
     position: relative;
     display: flex;
     align-items: center;

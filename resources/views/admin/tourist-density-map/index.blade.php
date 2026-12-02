@@ -467,8 +467,8 @@ window.initTouristDensityMap = async function () {
                             spot.address
                                 ? 'Address: ' + spot.address
                                 : null,
-                            spot.opening_hours
-                                ? 'Hours: ' + spot.opening_hours
+                            (spot.schedule_status || spot.schedule_summary)
+                                ? (spot.schedule_status || 'Hours') + ': ' + (spot.schedule_summary || spot.opening_hours)
                                 : null
                         ]
                     )

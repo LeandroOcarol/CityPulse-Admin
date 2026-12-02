@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Services\TouristSpotOperatingSchedule;
 
 class TouristDensityMapController extends Controller
 {
@@ -228,6 +229,15 @@ class TouristDensityMapController extends Controller
             )
             ->orderBy('name')
             ->get();
+
+        $scheduleService = app(TouristSpotOperatingSchedule::class);
+        $scheduleRows = $scheduleService->load($touristSpots->pluck('tourist_id')->all());
+        $touristSpots = $touristSpots->map(function ($spot) use ($scheduleService, $scheduleRows) {
+            $rows = $scheduleRows[$spot->tourist_id] ?? [];
+            $spot->schedule_summary = $rows ? $scheduleService->summary($rows) : ($spot->opening_hours ?? null);
+            $spot->schedule_status = $rows ? $scheduleService->currentStatus($rows) : 'Hours Unknown';
+            return $spot;
+        });
 
         /*
         |--------------------------------------------------------------------------

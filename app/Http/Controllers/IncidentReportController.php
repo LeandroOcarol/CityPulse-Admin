@@ -5,7 +5,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use App\Services\SupabaseIncidentV2Client;
+use App\Services\SupabaseIncidentV2Exception;
 
 class IncidentReportController extends Controller
 {
@@ -29,6 +32,68 @@ class IncidentReportController extends Controller
             !Str::isUuid($admin['id'])
         ) {
             abort(403, 'Administrator access required.');
+        }
+
+        if ($this->supabaseTokenExpired()) {
+            session()->forget([
+                'admin_user',
+                'supabase_access_token',
+                'supabase_token_expires_at',
+            ]);
+            abort(401, 'Administrator session expired.');
+        }
+    }
+
+    private function v2Enabled(): bool
+    {
+        return (bool) config('services.incident_v2.enabled', false);
+    }
+
+    private function supabaseTokenExpired(): bool
+    {
+        $expiresAt = session('supabase_token_expires_at');
+
+        return !is_numeric($expiresAt) || (int) $expiresAt <= now()->timestamp;
+    }
+
+    private function v2Token(): string
+    {
+        $this->requireAdmin();
+        $token = session('supabase_access_token');
+
+        if (!is_string($token) || trim($token) === '') {
+            abort(401, 'Administrator session expired.');
+        }
+
+        return $token;
+    }
+
+    private function rpc(string $function, array $payload): mixed
+    {
+        if ((bool) config('services.incident_v2.maintenance', false)) {
+            abort(503, 'Incident review is temporarily unavailable.');
+        }
+
+        try {
+            return app(SupabaseIncidentV2Client::class)->call(
+                $function,
+                $payload,
+                $this->v2Token()
+            );
+        } catch (SupabaseIncidentV2Exception $exception) {
+            Log::warning('Incident V2 RPC failed', [
+                'function' => $function,
+                'sql_state' => $exception->sqlState,
+                'http_status' => $exception->httpStatus,
+            ]);
+
+            abort($exception->httpStatus, match ($exception->sqlState) {
+                '42501' => 'You are not authorized to review incidents.',
+                '22023' => 'Please check the incident review details.',
+                '23505', 'PT409' => 'This incident changed. Reload it and confirm the latest details.',
+                'PT503' => 'Incident review is temporarily unavailable.',
+                default => 'Incident review is temporarily unavailable.',
+            });
         }
     }
 
@@ -62,7 +127,9 @@ class IncidentReportController extends Controller
                 'i.user_id'
             )
             ->leftJoin(
-                'auth.users as au',
+                config('database.default') === 'pgsql_runtime'
+                    ? 'incident_contract.laravel_tourist_directory as au'
+                    : 'auth.users as au',
                 'au.id',
                 '=',
                 'i.user_id'
@@ -162,12 +229,27 @@ class IncidentReportController extends Controller
             return redirect()->route('admin.login');
         }
 
+        if ($this->v2Enabled()) {
+            $this->requireAdmin();
+        }
+
         $incident = $this->getIncident($id);
 
         abort_if(!$incident, 404);
 
+        $revisions = collect();
+        if ($this->v2Enabled()) {
+            $this->requireAdmin();
+            $revisions = DB::table('incident_location_revisions')
+                ->where('incident_id', $id)
+                ->orderByDesc('review_version')
+                ->get();
+        }
+
         return view('admin.incident-reports.show', [
             'incident' => $incident,
+            'revisions' => $revisions,
+            'incidentV2Enabled' => $this->v2Enabled(),
         ]);
     }
 
@@ -186,11 +268,22 @@ class IncidentReportController extends Controller
 
     public function image($id)
     {
+        if (!session()->has('admin_user')) {
+            return redirect()->route('admin.login');
+        }
         $this->requireAdmin();
+        $admin = session('admin_user');
+        if (Schema::hasColumn('profiles', 'is_active') && !DB::table('profiles')
+            ->where('id', $admin['id'])
+            ->where('role', 'admin')
+            ->where('is_active', true)
+            ->exists()) {
+            abort(403, 'Administrator access required.');
+        }
 
         $incident = DB::table('incidents')
             ->where('incident_id', $id)
-            ->first(['image_url']);
+            ->first(['image_url', 'user_id']);
 
         abort_if(!$incident, 404);
 
@@ -198,6 +291,13 @@ class IncidentReportController extends Controller
 
         if (!is_string($objectKey) || $objectKey === '') {
             abort(404);
+        }
+
+        $ownerKey = explode('/', $objectKey, 2)[0] ?? '';
+        if (!is_string($incident->user_id ?? null) ||
+            !hash_equals(strtolower($incident->user_id), strtolower($ownerKey))) {
+            Log::warning('Incident image proxy: ownership mismatch', ['incident_id' => $id]);
+            abort(403);
         }
 
         if (!$this->isValidIncidentImageKey($objectKey)) {
@@ -544,6 +644,34 @@ class IncidentReportController extends Controller
 
         abort_if(!$incident, 404);
 
+        if ($this->v2Enabled()) {
+            $validated = $request->validate([
+                'status' => ['required', 'in:Approved,Rejected'],
+                'expected_version' => ['required', 'integer', 'min:0'],
+                'confirmed_location' => ['required', 'accepted'],
+                'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+                'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+                'reason' => ['nullable', 'string', 'max:1000'],
+            ]);
+
+            if ($validated['status'] === 'Approved' &&
+                ($validated['latitude'] === null || $validated['longitude'] === null)) {
+                return back()->withErrors(['latitude' => 'A confirmed location is required for approval.']);
+            }
+
+            $this->rpc('review_incident_v2', [
+                'p_incident_id' => (int) $id,
+                'p_expected_version' => (int) $validated['expected_version'],
+                'p_status' => $validated['status'],
+                'p_latitude' => $validated['status'] === 'Approved' ? (float) $validated['latitude'] : null,
+                'p_longitude' => $validated['status'] === 'Approved' ? (float) $validated['longitude'] : null,
+                'p_reason' => $validated['reason'] ?? null,
+            ]);
+
+            return redirect()->route('admin.incident-reports.show', $id)
+                ->with('success', 'Incident review saved successfully.');
+        }
+
         $validated = $request->validate([
             'status' => [
                 'required',
@@ -612,6 +740,10 @@ class IncidentReportController extends Controller
             return redirect()->route('admin.login');
         }
 
+        if ($this->v2Enabled()) {
+            abort(410, 'Incident deletion is disabled during Incident V2.');
+        }
+
         $incident = DB::table('incidents')
             ->where('incident_id', $id)
             ->first();
@@ -638,7 +770,20 @@ class IncidentReportController extends Controller
 
     private function getIncident($id)
     {
-        return DB::table('incidents as i')
+        $columns = [
+            'i.incident_id', 'i.user_id', 'i.type_id', 'i.zone_id', 'i.other_type',
+            'i.title', 'i.description', 'i.image_url', 'i.status', 'i.reviewed_at',
+            'i.reviewed_by', 'i.created_at', 'it.incident_name', 'it.report_category',
+            'it.requires_photo', 'p.first_name', 'p.last_name', 'p.phone_number',
+            'p.profile_image_url', 'au.email', 'gz.zone_name', 'gz.zone_type',
+        ];
+        if ($this->v2Enabled()) {
+            $columns = array_merge($columns, [
+                'i.occurred_at', 'i.review_version',
+            ]);
+        }
+
+        $query = DB::table('incidents as i')
             ->leftJoin(
                 'incident_types as it',
                 'it.type_id',
@@ -652,7 +797,9 @@ class IncidentReportController extends Controller
                 'i.user_id'
             )
             ->leftJoin(
-                'auth.users as au',
+                config('database.default') === 'pgsql_runtime'
+                    ? 'incident_contract.laravel_tourist_directory as au'
+                    : 'auth.users as au',
                 'au.id',
                 '=',
                 'i.user_id'
@@ -664,30 +811,9 @@ class IncidentReportController extends Controller
                 'i.zone_id'
             )
             ->where('i.incident_id', $id)
-            ->select(
-                'i.incident_id',
-                'i.user_id',
-                'i.type_id',
-                'i.zone_id',
-                'i.other_type',
-                'i.title',
-                'i.description',
-                'i.image_url',
-                'i.status',
-                'i.reviewed_at',
-                'i.reviewed_by',
-                'i.created_at',
-                'it.incident_name',
-                'it.report_category',
-                'it.requires_photo',
-                'p.first_name',
-                'p.last_name',
-                'p.phone_number',
-                'p.profile_image_url',
-                'au.email',
-                'gz.zone_name',
-                'gz.zone_type'
-            )
+            ->select($columns);
+
+        $query = $query
             ->selectRaw(
                 'CASE
                     WHEN i.location IS NOT NULL
@@ -701,8 +827,46 @@ class IncidentReportController extends Controller
                     THEN extensions.ST_X(i.location::extensions.geometry)
                     ELSE NULL
                 END AS longitude'
-            )
-            ->first();
+            );
+
+        if ($this->v2Enabled()) {
+            $query
+                ->selectRaw('CASE WHEN i.proposed_location IS NOT NULL THEN extensions.ST_Y(i.proposed_location::extensions.geometry) END AS proposed_latitude')
+                ->selectRaw('CASE WHEN i.proposed_location IS NOT NULL THEN extensions.ST_X(i.proposed_location::extensions.geometry) END AS proposed_longitude')
+                ->selectRaw('CASE WHEN i.verified_location IS NOT NULL THEN extensions.ST_Y(i.verified_location::extensions.geometry) END AS verified_latitude')
+                ->selectRaw('CASE WHEN i.verified_location IS NOT NULL THEN extensions.ST_X(i.verified_location::extensions.geometry) END AS verified_longitude');
+        }
+
+        return $query->first();
+    }
+
+    public function correctLocation(Request $request, $id)
+    {
+        if (!session()->has('admin_user')) {
+            return redirect()->route('admin.login');
+        }
+        if (!$this->v2Enabled()) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'expected_version' => ['required', 'integer', 'min:0'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+            'confirmed_location' => ['required', 'accepted'],
+        ]);
+
+        $this->rpc('correct_incident_location_v2', [
+            'p_incident_id' => (int) $id,
+            'p_expected_version' => (int) $validated['expected_version'],
+            'p_latitude' => (float) $validated['latitude'],
+            'p_longitude' => (float) $validated['longitude'],
+            'p_reason' => $validated['reason'],
+        ]);
+
+        return redirect()->route('admin.incident-reports.show', $id)
+            ->with('success', 'Incident location correction saved successfully.');
     }
 
     /*

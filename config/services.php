@@ -29,4 +29,9 @@ return [
         'service_role_key' => env('SUPABASE_SERVICE_ROLE_KEY'),
     ],
 
+    'incident_v2' => [
+        'enabled' => env('INCIDENT_V2_ENABLED', false),
+        'maintenance' => env('INCIDENT_V2_MAINTENANCE', false),
+    ],
+
 ];

@@ -122,6 +122,14 @@
             Predictive Analytics
         </a>
 
+        <a
+            href="{{ route('admin.datasets.index') }}"
+            class="menu-item {{ request()->routeIs('admin.datasets.*') ? 'active' : '' }}"
+        >
+            <span class="menu-item-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h6M8 17h4"/></svg></span>
+            Dataset Management
+        </a>
+
 
         <!-- System -->
 

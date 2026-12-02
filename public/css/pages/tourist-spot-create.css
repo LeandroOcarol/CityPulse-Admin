@@ -464,3 +464,226 @@
 .spot-form-group input[type="file"][hidden] {
     display: none !important;
 }
+
+/* Operating schedule editor */
+.operating-schedule-card .spot-form-card-header {
+    justify-content: space-between;
+}
+
+.operating-schedule-subtitle {
+    margin: 3px 0 0;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+.operating-schedule-types {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+}
+
+.operating-schedule-types legend {
+    margin-bottom: 8px;
+    color: var(--primary-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.operating-schedule-type,
+.operating-schedule-same-hours {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid var(--border-gray);
+    border-radius: 8px;
+    background: var(--white);
+    cursor: pointer;
+    accent-color: var(--primary-green);
+}
+
+.operating-schedule-type:has(input:checked) {
+    border-color: var(--primary-green);
+    background: rgba(25, 139, 70, .05);
+}
+
+.operating-schedule-type span,
+.operating-schedule-same-hours span {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.operating-schedule-type small,
+.operating-schedule-same-hours small {
+    color: var(--secondary-text);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.operating-schedule-notice {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-gray);
+    background: var(--white);
+    color: var(--secondary-text);
+    font-size: 13px;
+}
+
+.operating-schedule-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.operating-schedule-same-hours {
+    border: 0;
+    padding: 0;
+}
+
+.operating-schedule-shared {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.operating-schedule-shared label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--secondary-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.operating-schedule-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-gray);
+    border-radius: 8px;
+}
+
+.operating-schedule-table {
+    width: 100%;
+    min-width: 560px;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.operating-schedule-table th,
+.operating-schedule-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border-gray);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.operating-schedule-table thead th {
+    background: #f8fafc;
+    color: var(--secondary-text);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.operating-schedule-table tbody tr:last-child th,
+.operating-schedule-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.operating-schedule-table th:first-child { width: 26%; }
+.operating-schedule-table th:nth-child(2) { width: 29%; }
+.operating-schedule-table th:nth-child(3),
+.operating-schedule-table th:nth-child(4) { width: 22.5%; }
+
+.operating-schedule-table select,
+.operating-schedule-table input[type="time"] {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-gray);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--primary-text);
+    font: inherit;
+    font-size: 14px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.operating-schedule-table select:focus,
+.operating-schedule-table input[type="time"]:focus,
+.operating-schedule-shared input:focus {
+    border-color: var(--primary-green);
+    outline: none;
+}
+
+.operating-schedule-shared input {
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-gray);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--primary-text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.operating-schedule-table input:disabled {
+    color: #94a3b8;
+    background: #f8fafc;
+    cursor: not-allowed;
+}
+
+.operating-schedule-time-placeholder {
+    color: var(--secondary-text);
+}
+
+.operating-schedule-help {
+    margin: 9px 0 0;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+.operating-schedule-preview {
+    margin-top: 14px;
+    padding: 11px 12px;
+    border: 1px solid var(--border-gray);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--primary-text);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.operating-schedule-preview-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 3px;
+}
+
+.operating-schedule-preview-heading span {
+    color: var(--secondary-text);
+    font-size: 11px;
+}
+
+@media (max-width: 720px) {
+    .operating-schedule-types {
+        grid-template-columns: 1fr;
+    }
+
+    .operating-schedule-controls {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}

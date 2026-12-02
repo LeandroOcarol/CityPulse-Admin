@@ -83,7 +83,9 @@ class TouristAccountController extends Controller
 
         $query = DB::table('profiles as p')
             ->leftJoin(
-                'auth.users as u',
+                config('database.default') === 'pgsql_runtime'
+                    ? 'incident_contract.laravel_tourist_directory as u'
+                    : 'auth.users as u',
                 'u.id',
                 '=',
                 'p.id'
@@ -357,7 +359,9 @@ class TouristAccountController extends Controller
     {
         return DB::table('profiles as p')
             ->leftJoin(
-                'auth.users as u',
+                config('database.default') === 'pgsql_runtime'
+                    ? 'incident_contract.laravel_tourist_directory as u'
+                    : 'auth.users as u',
                 'u.id',
                 '=',
                 'p.id'

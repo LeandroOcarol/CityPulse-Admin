@@ -12,253 +12,169 @@
 <div class="safety-map-header">
     <div>
         <h1>Safety Heat Map</h1>
-
+        <div class="safety-muted">
+            Historical crime concentration · {{ $historicalPeriod }}
+        </div>
     </div>
 
-    <form
-        method="GET"
-        action="{{ route('admin.safety-heat-map.index') }}"
-        class="safety-map-filter"
+    <button
+        type="button"
+        class="safety-map-reset"
+        onclick="window.resetSafetyMapView()"
     >
-        <select name="period">
-            <option
-                value="all"
-                {{ $period === 'all' ? 'selected' : '' }}
-            >
-                All Available Records
-            </option>
-
-            <option
-                value="30days"
-                {{ $period === '30days' ? 'selected' : '' }}
-            >
-                Last 30 Days
-            </option>
-
-            <option
-                value="90days"
-                {{ $period === '90days' ? 'selected' : '' }}
-            >
-                Last 90 Days
-            </option>
-
-            <option
-                value="year"
-                {{ $period === 'year' ? 'selected' : '' }}
-            >
-                Current Year
-            </option>
-        </select>
-
-        <button type="submit">Apply Filter</button>
-
-        <button
-            type="button"
-            class="safety-map-reset"
-            onclick="window.resetSafetyMapView()"
-        >
-            Reset Map
-        </button>
-    </form>
+        Reset Map
+    </button>
 </div>
 
 <div class="safety-map-notice">
-    <strong>Historical Crime Concentration</strong>
+    <strong>Historical crime concentration</strong>
 
-    This module shows recorded crime concentrations
-    within a provisional Cebu-area geographic window.
-
-    It does not yet use a verified Cebu City administrative
-    boundary. Neighboring areas may be included and some
-    parts of the city may be excluded.
-
-    Historical concentrations are not predictions of
-    future crime or guarantees of safety.
+    This visualization shows recorded historical concentrations only. It is
+    not predicted risk and does not guarantee safety. The shared mobile
+    dataset covers {{ $historicalPeriod }}.
 </div>
 
 <section class="safety-map-summary">
     <div class="safety-map-summary-card">
-        <span>Mapped Crime Records</span>
-        <strong>{{ number_format($totalRecords) }}</strong>
+        <span>Heatmap Cells</span>
+        <strong>{{ number_format($totalCells) }}</strong>
     </div>
 
     <div class="safety-map-summary-card">
-        <span>Recorded Incidents</span>
-        <strong>{{ number_format($totalIncidents) }}</strong>
+        <span>Total Incident Weight</span>
+        <strong>{{ number_format($totalIncidentWeight) }}</strong>
     </div>
 
     <div class="safety-map-summary-card">
-        <span>Crime Concentration Areas</span>
-        <strong>{{ number_format($hotspotCount) }}</strong>
+        <span>Maximum Cell Weight</span>
+        <strong>{{ number_format($maximumIncidentCount) }}</strong>
     </div>
 
     <div class="safety-map-summary-card">
-        <span>High-Severity Incidents</span>
-        <strong>{{ number_format($highSeverityCount) }}</strong>
+        <span>Coverage</span>
+        <strong>{{ $coverageLabel }}</strong>
     </div>
 </section>
 
 <div class="safety-map-layout">
-
     <section class="safety-map-panel">
-
         <div class="safety-map-panel-header">
             <div>
-                <h2>Historical Crime Heat Map</h2>
-
+                <h2>Historical Crime Concentration Map</h2>
                 <div class="safety-muted">
-                    Grouped geographic concentrations of
-                    recorded crime incidents
+                    Circular overlays preserve each shared aggregate cell
                 </div>
             </div>
 
             <span class="safety-period-tag">
-                {{ $periodLabel }}
+                {{ $historicalPeriod }}
             </span>
         </div>
 
-        <div id="safetyHeatMap"></div>
+        <div
+            id="safetyHeatMap"
+            data-status="{{ $dataStatus }}"
+            @if ($dataError) data-error="{{ $dataError }}" @endif
+        ></div>
 
         <div class="safety-map-footer">
             <div class="safety-map-legend">
                 <span class="safety-legend-item">
                     <i class="safety-legend-dot safety-legend-low"></i>
-                    Lower Concentration
+                    Lower concentration
                 </span>
 
                 <span class="safety-legend-item">
                     <i class="safety-legend-dot safety-legend-moderate"></i>
-                    Moderate
+                    Moderate concentration
                 </span>
 
                 <span class="safety-legend-item">
                     <i class="safety-legend-dot safety-legend-high"></i>
-                    Higher Concentration
+                    High concentration
                 </span>
             </div>
 
             <div class="safety-muted">
-                Blended colors show relative historical incident
-                density, not predictive risk classifications.
-                At street-level zoom, separate hotspots may remain visible
-                because locations are grouped into approximately 1 km cells. The map is limited to zoom level 14 because it is intended for city- and district-level analysis.
+                Uncolored areas do not necessarily indicate safety. Low crime
+                concentrations are represented by lighter circular overlays.
             </div>
         </div>
-
     </section>
 
     <div class="safety-side-column">
-
-        <section class="safety-side-card">
-            <h2>Crime Concentration Summary</h2>
-
-            <div class="safety-hotspot-list">
-                @forelse ($hotspots as $index => $hotspot)
-                    @php
-                        $count = $hotspot['incident_count'];
-
-                        $ratio = $maximumIncidentCount > 0
-                            ? $count / $maximumIncidentCount
-                            : 0;
-
-                        $color = $ratio >= 0.75
-                            ? '#DC5144'
-                            : (
-                                $ratio >= 0.40
-                                ? '#F2B744'
-                                : '#4CAF70'
-                            );
-                    @endphp
-
-                    <div class="safety-hotspot-item">
-                        <div class="safety-hotspot-heading">
-                            <strong>Area {{ $index + 1 }}</strong>
-
-                            <span>
-                                {{ number_format($count) }}
-                                incidents
-                            </span>
-                        </div>
-
-                        <div class="safety-hotspot-bar">
-                            <div
-                                class="safety-hotspot-progress"
-                                style="
-                                    width: {{ $ratio * 100 }}%;
-                                    background: {{ $color }};
-                                "
-                            ></div>
-                        </div>
-
-                        <div class="safety-hotspot-description">
-                            {{ number_format($hotspot['record_count']) }}
-                            source records
-                        </div>
-                    </div>
-                @empty
-                    <div class="safety-map-empty">
-                        No mapped crime records were found
-                        in this geographic window and period.
-                    </div>
-                @endforelse
-            </div>
-        </section>
-
         <section class="safety-side-card">
             <h2>Map Information</h2>
 
             <div class="safety-side-information">
                 <div class="safety-info-row">
                     <span>Data Source</span>
-                    <strong>Supabase Crime Records</strong>
+                    <strong>public.crime_heatmap_mobile</strong>
                 </div>
 
                 <div class="safety-info-row">
-                    <span>Selected Period</span>
-                    <strong>{{ $periodLabel }}</strong>
+                    <span>Historical Period</span>
+                    <strong>{{ $historicalPeriod }}</strong>
                 </div>
 
                 <div class="safety-info-row">
-                    <span>Area Filter</span>
+                    <span>Coverage</span>
                     <strong>{{ $coverageLabel }}</strong>
                 </div>
 
                 <div class="safety-info-row">
-                    <span>Grid Size</span>
-                    <strong>Approx. 1 km</strong>
+                    <span>Normalization</span>
+                    <strong>Stable maximum: 200</strong>
                 </div>
 
                 <div class="safety-info-row">
-                    <span>Mapped Records Excluded</span>
-                    <strong>
-                        {{ number_format($excludedRecordCount) }}
-                    </strong>
+                    <span>Classification</span>
+                    <strong>40% / 75% of maximum</strong>
                 </div>
 
                 <div class="safety-info-row">
                     <span>Analysis</span>
-                    <strong>Historical, Not Predictive</strong>
+                    <strong>Historical, not predictive</strong>
                 </div>
             </div>
         </section>
 
+        <section class="safety-side-card">
+            <h2>Visualization Note</h2>
+            <div class="safety-map-empty safety-map-note">
+                Circular overlays remain fixed while panning and zooming. Their
+                colors and concentration classifications are based only on the
+                shared cell weights.
+            </div>
+        </section>
     </div>
 </div>
 
 @endsection
 
 @push('scripts')
-{{-- deck.gl provides a supported Google Maps heatmap replacement. --}}
-<script src="https://unpkg.com/deck.gl@8.9.22/dist.min.js"></script>
-<script src="https://unpkg.com/@deck.gl/google-maps@8.9.22/dist.min.js"></script>
 <script>
-    const crimeHotspots = @json($hotspots);
-    const highestIncidentCount = @json($maximumIncidentCount);
+    const crimeHeatmapCells = @json($cells);
+    const heatmapDataStatus = @json($dataStatus);
+    const NORMALIZATION_MAX_WEIGHT = 200;
+    const LOWER_CONCENTRATION_COLOR = '#4CAF70';
+    const MODERATE_CONCENTRATION_COLOR = '#F2B744';
+    const HIGH_CONCENTRATION_COLOR = '#DC5144';
+    const CIRCLE_RADIUS_METERS = 150;
+    const CLASSIFICATION_OPACITY = {
+        'Lower concentration': 0.08,
+        'Moderate concentration': 0.20,
+        'High concentration': 0.30
+    };
+    const CLASSIFICATION_Z_INDEX = {
+        'Lower concentration': 1,
+        'Moderate concentration': 2,
+        'High concentration': 3
+    };
     const CEBU_CENTER = { lat: 10.3157, lng: 123.8854 };
     const DEFAULT_ZOOM = 12;
-    const MAX_HEATMAP_ZOOM = 14;
+
     let safetyMapInstance = null;
-    let safetyHeatOverlay = null;
 
     function makeSafetyPopup(title, lines) {
         const container = document.createElement('div');
@@ -274,6 +190,53 @@
         return container;
     }
 
+    function getSafetyClassification(count) {
+        const ratio = Math.min(
+            1,
+            Math.max(0, Number(count)) / NORMALIZATION_MAX_WEIGHT
+        );
+
+        if (ratio >= 0.75) {
+            return {
+                label: 'High concentration',
+                color: HIGH_CONCENTRATION_COLOR
+            };
+        }
+
+        if (ratio >= 0.40) {
+            return {
+                label: 'Moderate concentration',
+                color: MODERATE_CONCENTRATION_COLOR
+            };
+        }
+
+        return {
+            label: 'Lower concentration',
+            color: LOWER_CONCENTRATION_COLOR
+        };
+    }
+
+    function validCells(cells) {
+        return cells.filter(function (cell) {
+            return Number.isFinite(Number(cell.latitude)) &&
+                Number.isFinite(Number(cell.longitude)) &&
+                Number.isFinite(Number(cell.incident_count)) &&
+                Number(cell.incident_count) > 0;
+        });
+    }
+
+    function showHeatmapEmptyState(message) {
+        const element = document.getElementById('safetyHeatMap');
+        if (!element) return;
+        element.innerHTML = '';
+        const container = document.createElement('div');
+        container.className = 'safety-map-error';
+        const heading = document.createElement('strong');
+        heading.textContent = message;
+        container.appendChild(heading);
+        element.appendChild(container);
+    }
+
     window.resetSafetyMapView = function () {
         if (!safetyMapInstance) return;
         safetyMapInstance.setCenter(CEBU_CENTER);
@@ -284,16 +247,27 @@
         const element = document.getElementById('safetyHeatMap');
         if (!element) return;
 
-        try {
-            if (!window.deck || !deck.GoogleMapsOverlay || !deck.HeatmapLayer) {
-                throw new Error('deck.gl heatmap libraries did not load');
-            }
+        if (heatmapDataStatus === 'unavailable') {
+            showHeatmapEmptyState(
+                element.dataset.error || 'Historical heatmap data is unavailable.'
+            );
+            return;
+        }
 
-            const { Map, InfoWindow, Circle } = await google.maps.importLibrary('maps');
+        const valid = validCells(crimeHeatmapCells);
+        if (heatmapDataStatus === 'empty' || valid.length === 0) {
+            showHeatmapEmptyState(
+                'No qualifying historical concentrations are available.'
+            );
+            return;
+        }
+
+        try {
+            const { Map, Circle, InfoWindow } =
+                await google.maps.importLibrary('maps');
             const map = new Map(element, {
                 center: CEBU_CENTER,
                 zoom: DEFAULT_ZOOM,
-                maxZoom: MAX_HEATMAP_ZOOM,
                 mapId: 'DEMO_MAP_ID',
                 mapTypeControl: false,
                 streetViewControl: false,
@@ -301,90 +275,41 @@
                 zoomControl: true,
                 gestureHandling: 'greedy'
             });
+
             safetyMapInstance = map;
             const infoWindow = new InfoWindow();
 
-            const validHotspots = crimeHotspots.filter(function (hotspot) {
-                return hotspot !== null &&
-                    Number.isFinite(Number(hotspot.latitude)) &&
-                    Number.isFinite(Number(hotspot.longitude)) &&
-                    Number.isFinite(Number(hotspot.incident_count)) &&
-                    Number(hotspot.incident_count) > 0;
-            });
-
-            // Use a modestly wider on-screen radius as users zoom in.
-            // The underlying ~1 km aggregation and incident counts do not change.
-            // Separate cells may still appear as distinct hotspots at street zoom;
-            // deliberately avoid exaggerating their geographic footprint.
-            function heatRadiusForZoom(zoom) {
-                const level = Number.isFinite(Number(zoom))
-                    ? Number(zoom)
-                    : DEFAULT_ZOOM;
-                return Math.round(Math.max(36, Math.min(90, 44 + (level - 12) * 7)));
-            }
-
-            function makeHeatLayer(zoom) {
-                return new deck.HeatmapLayer({
-                    id: 'citypulse-historical-crime-density',
-                    data: validHotspots,
-                    getPosition: d => [Number(d.longitude), Number(d.latitude)],
-                    getWeight: d => Number(d.incident_count),
-                    aggregation: 'SUM',
-                    radiusPixels: heatRadiusForZoom(zoom),
-                    intensity: 1,
-                    threshold: 0.05,
-                    opacity: 0.8,
-                    colorRange: [
-                        [55, 157, 91, 110],
-                        [94, 192, 103, 155],
-                        [231, 216, 73, 185],
-                        [246, 175, 61, 210],
-                        [230, 101, 60, 230],
-                        [189, 42, 48, 245]
-                    ]
-                });
-            }
-
-            safetyHeatOverlay = new deck.GoogleMapsOverlay({
-                layers: [makeHeatLayer(map.getZoom())]
-            });
-            safetyHeatOverlay.setMap(map);
-
-            // Refresh only the heatmap layer when the Google Map zoom changes.
-            // The invisible click targets, summaries and data remain unchanged.
-            let lastRadius = heatRadiusForZoom(map.getZoom());
-            map.addListener('zoom_changed', function () {
-                const nextRadius = heatRadiusForZoom(map.getZoom());
-                if (nextRadius === lastRadius || !safetyHeatOverlay) return;
-                lastRadius = nextRadius;
-                safetyHeatOverlay.setProps({
-                    layers: [makeHeatLayer(map.getZoom())]
-                });
-            });
-
-            // Invisible click targets preserve the incident detail popups.
-            // They are intentionally NOT visible circular heatmap marks.
-            validHotspots.forEach(function (hotspot, index) {
+            // One circle per aggregate cell. The fixed radius is smaller than
+            // the approximately 250 m adjacent-cell spacing in the view.
+            valid.forEach(function (cell, index) {
                 const center = {
-                    lat: Number(hotspot.latitude),
-                    lng: Number(hotspot.longitude)
+                    lat: Number(cell.latitude),
+                    lng: Number(cell.longitude)
                 };
-                const hitTarget = new Circle({
+                const count = Number(cell.incident_count);
+                const classification = getSafetyClassification(count);
+
+                const clickableArea = new Circle({
                     map: map,
                     center: center,
-                    radius: 350,
-                    strokeOpacity: 0,
-                    fillOpacity: 0,
+                    radius: CIRCLE_RADIUS_METERS,
+                    strokeColor: classification.color,
+                    strokeOpacity: 0.35,
+                    strokeWeight: 1,
+                    fillColor: classification.color,
+                    fillOpacity: CLASSIFICATION_OPACITY[classification.label],
                     clickable: true,
-                    zIndex: 3
+                    zIndex: CLASSIFICATION_Z_INDEX[classification.label]
                 });
-                hitTarget.addListener('click', function (event) {
+
+                clickableArea.addListener('click', function (event) {
                     infoWindow.setContent(makeSafetyPopup(
                         'Crime Concentration Area ' + (index + 1),
                         [
-                            'Recorded incidents: ' + Number(hotspot.incident_count).toLocaleString(),
-                            'Source records: ' + Number(hotspot.record_count).toLocaleString(),
-                            'High-severity incidents: ' + Number(hotspot.high_severity_count).toLocaleString(),
+                            'Incident weight: ' + count.toLocaleString(),
+                            'Classification: ' + classification.label,
+                            'Aggregate cell: ' + cell.grid_x + ', ' + cell.grid_y,
+                            'Historical period: ' + cell.period_start + ' to ' + cell.period_end,
                             'Historical data only'
                         ]
                     ));
@@ -399,18 +324,7 @@
     };
 
     window.safetyHeatMapError = function () {
-        const element = document.getElementById('safetyHeatMap');
-        if (!element) return;
-        element.innerHTML = '';
-        const container = document.createElement('div');
-        container.className = 'safety-map-error';
-        const heading = document.createElement('strong');
-        heading.textContent = 'Safety heatmap could not be loaded.';
-        const message = document.createElement('span');
-        message.textContent = 'Check your connection, Google Maps key, and browser console.';
-        container.appendChild(heading);
-        container.appendChild(message);
-        element.appendChild(container);
+        showHeatmapEmptyState('Google Maps could not be loaded.');
     };
 </script>
 

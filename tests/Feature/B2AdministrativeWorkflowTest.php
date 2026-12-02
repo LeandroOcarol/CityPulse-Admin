@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\TouristSpotController;
+use App\Services\TouristSpotOperatingSchedule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Mockery;
@@ -81,6 +83,10 @@ class B2AdministrativeWorkflowTest extends TestCase
             ->assertSee('enctype="multipart/form-data"', false)
             ->assertSee('name="latitude"', false)
             ->assertSee('name="longitude"', false)
+            ->assertSee('Weekly schedule')
+            ->assertSee('Open 24/7')
+            ->assertSee('Hours not available')
+            ->assertSee('Use the same hours for all open days')
             ->assertSee(
                 'action="' . route('admin.tourist-spots.store') . '"',
                 false
@@ -152,7 +158,102 @@ class B2AdministrativeWorkflowTest extends TestCase
             ->assertSee('name="_method"', false)
             ->assertSee('enctype="multipart/form-data"', false)
             ->assertSee('name="latitude"', false)
-            ->assertSee('name="longitude"', false);
+            ->assertSee('name="longitude"', false)
+            ->assertSee('Weekly schedule')
+            ->assertSee('Open 24/7')
+            ->assertSee('Hours not available');
+    }
+
+    public function test_shared_hours_submission_replaces_daily_times_for_every_open_day(): void
+    {
+        $scheduleService = Mockery::mock(TouristSpotOperatingSchedule::class)->makePartial();
+        $scheduleService->shouldReceive('available')->once()->andReturnTrue();
+        $this->app->instance(TouristSpotOperatingSchedule::class, $scheduleService);
+
+        $request = Request::create('/', 'POST', [
+            'schedule_mode' => 'weekly',
+            'same_hours' => '1',
+            'shared_opens_at' => '09:00',
+            'shared_closes_at' => '16:00',
+            'schedule' => collect(range(1, 7))->map(fn (int $day) => [
+                'day_of_week' => $day,
+                'status' => in_array($day, [2, 4, 6], true) ? 'open' : 'closed',
+                'opens_at' => '07:15',
+                'closes_at' => '22:45',
+            ])->all(),
+        ]);
+
+        $method = new ReflectionMethod(TouristSpotController::class, 'scheduleRows');
+        $method->setAccessible(true);
+        $rows = $method->invoke(new TouristSpotController(), $request);
+
+        self::assertCount(7, $rows);
+        foreach ($rows as $row) {
+            if ($row['status'] === 'open') {
+                self::assertSame('09:00', $row['opens_at']);
+                self::assertSame('16:00', $row['closes_at']);
+            }
+        }
+    }
+
+    public function test_existing_structured_schedule_loads_without_legacy_hours_reference(): void
+    {
+        $spot = (object) [
+            'schedule_rows' => collect(range(1, 7))->map(fn (int $day) => [
+                'day_of_week' => $day,
+                'status' => $day === 1 ? 'closed' : 'open',
+                'opens_at' => $day === 1 ? null : '09:00',
+                'closes_at' => $day === 1 ? null : '16:00',
+                'is_24_hours' => false,
+            ])->all(),
+        ];
+
+        $html = view('admin.tourist-spots.partials.operating-schedule', [
+            'spot' => $spot,
+            'scheduleAvailable' => true,
+        ])->render();
+
+        self::assertStringContainsString('value="weekly"', $html);
+        self::assertStringContainsString('value="09:00"', $html);
+        self::assertStringNotContainsString('Existing hours', $html);
+        self::assertStringNotContainsString('opening_hours', $html);
+    }
+
+    public function test_notification_bell_renders_empty_state_and_toggle_contract(): void
+    {
+        $html = view('admin.partials.topbar', [
+            'notificationUnreadCount' => 0,
+            'initialNotifications' => [],
+            'notificationLoadSuccessful' => true,
+        ])->render();
+
+        self::assertStringContainsString(
+            'id="citypulseNotificationButton"',
+            $html
+        );
+        self::assertStringContainsString(
+            'id="citypulseNotificationDropdown"',
+            $html
+        );
+        self::assertStringContainsString(
+            'No notifications yet',
+            $html
+        );
+        self::assertStringContainsString(
+            'button.addEventListener',
+            $html
+        );
+        $css = file_get_contents(public_path('css/components.css'));
+
+        self::assertIsString($css);
+        self::assertStringContainsString(
+            '.citypulse-notification-wrapper {',
+            $css
+        );
+        self::assertStringNotContainsString(
+            '+.citypulse-notification-wrapper {',
+            $css
+        );
     }
 
     public function test_invalid_tourist_spot_coordinates_are_rejected(): void

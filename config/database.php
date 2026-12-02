@@ -99,6 +99,22 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Prepared for the least-privilege Laravel role. This is opt-in;
+        // DB_CONNECTION remains unchanged until the isolated rehearsal passes.
+        'pgsql_runtime' => [
+            'driver' => 'pgsql',
+            'url' => env('DB_RUNTIME_URL'),
+            'host' => env('DB_RUNTIME_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_RUNTIME_PORT', env('DB_PORT', '5432')),
+            'database' => env('DB_RUNTIME_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('DB_RUNTIME_USERNAME', 'citypulse_laravel_runtime'),
+            'password' => env('DB_RUNTIME_PASSWORD'),
+            'charset' => env('DB_RUNTIME_CHARSET', 'utf8'),
+            'prefix' => '',
+            'search_path' => env('DB_RUNTIME_SCHEMA', 'public'),
+            'sslmode' => env('DB_RUNTIME_SSLMODE', env('DB_SSLMODE', 'prefer')),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

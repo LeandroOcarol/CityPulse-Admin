@@ -172,7 +172,8 @@
     }
 
     .predictive-dataset-form select {
-        min-width: 280px;
+        min-width: min(100%, 280px);
+        max-width: 100%;
         padding: 11px 13px;
         border: 1px solid #dce7df;
         border-radius: 8px;
@@ -196,6 +197,23 @@
 
     .predictive-dataset-button:hover {
         background: #13733a;
+    }
+
+    @media (max-width: 640px) {
+        .predictive-analytics-page .content {
+            padding: 16px;
+        }
+
+        .predictive-status-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .predictive-dataset-form,
+        .predictive-dataset-form label,
+        .predictive-dataset-form select,
+        .predictive-dataset-button {
+            width: 100%;
+        }
     }
 
     .predictive-dataset-button:focus-visible,

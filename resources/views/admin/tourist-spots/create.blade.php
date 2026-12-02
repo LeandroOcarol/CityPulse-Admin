@@ -250,34 +250,7 @@
         </section>
 
 
-        <section class="spot-form-card">
-
-            <div class="spot-form-card-header">
-                <h2>Hours</h2>
-            </div>
-
-            <div class="spot-form-card-body">
-
-                <div class="spot-form-group">
-
-                    <label for="opening_hours">
-                        Opening Hours
-                    </label>
-
-                    <input
-                        id="opening_hours"
-                        type="text"
-                        name="opening_hours"
-                        value="{{ old('opening_hours') }}"
-                        placeholder="e.g. 8:00 AM - 5:00 PM"
-                    >
-
-                </div>
-
-            </div>
-
-        </section>
-
+        @include('admin.tourist-spots.partials.operating-schedule')
 
         <section class="spot-form-card">
 

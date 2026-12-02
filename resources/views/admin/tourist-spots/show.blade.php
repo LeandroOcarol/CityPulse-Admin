@@ -238,7 +238,8 @@
                         </span>
 
                         <span class="spot-info-value">
-                            {{ $spot->opening_hours ?? '—' }}
+                            @if(!empty($spot->schedule_status))<strong>{{ $spot->schedule_status }}</strong><br>@endif
+                            {!! nl2br(e($spot->schedule_summary ?? $spot->opening_hours ?? '—')) !!}
                         </span>
 
                     </div>
