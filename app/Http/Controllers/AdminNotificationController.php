@@ -54,6 +54,7 @@ class AdminNotificationController extends Controller
                 ->select([
                     'id',
                     'source_type',
+                    'source_id',
                     'title',
                     'message',
                     'target_url',
@@ -79,13 +80,37 @@ class AdminNotificationController extends Controller
                 ? (int) $rows->first()->unread_count
                 : 0;
 
+            $incidentIds = $rows
+                ->where('source_type', 'incident')
+                ->pluck('source_id')
+                ->filter()
+                ->values();
+
+            $incidentStatuses = $incidentIds->isEmpty()
+                ? collect()
+                : DB::table('incidents')
+                    ->whereIn('incident_id', $incidentIds)
+                    ->pluck('status', 'incident_id');
+
             $notifications = $rows
-                ->map(function ($notification) {
+                ->map(function ($notification) use ($incidentStatuses) {
+                    $title = $notification->title;
+                    $message = $notification->message;
+
+                    if ($notification->source_type === 'incident') {
+                        $status = $incidentStatuses->get($notification->source_id);
+
+                        if (in_array($status, ['Approved', 'Rejected'], true)) {
+                            $title = 'Incident Report Reviewed';
+                            $message = $status . ' incident report.';
+                        }
+                    }
+
                     return [
                         'id' => $notification->id,
                         'type' => $notification->source_type,
-                        'title' => $notification->title,
-                        'message' => $notification->message,
+                        'title' => $title,
+                        'message' => $message,
                         'url' => $notification->target_url,
                         'created_at' => $notification->created_at,
                         'is_read' =>
@@ -258,6 +283,7 @@ FROM (
         i.created_at
     FROM public.incidents AS i
     WHERE i.created_at > ?::timestamptz
+      AND i.status = 'Pending'
       AND NOT EXISTS (
           SELECT 1
           FROM public.admin_notifications AS n

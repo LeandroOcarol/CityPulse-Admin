@@ -67,6 +67,11 @@ class TouristDensityMapController extends Controller
         $cutoff = Carbon::now('UTC')
             ->subMinutes(self::ACTIVITY_WINDOW_MINUTES);
 
+        // Density is a read-only path and must always use the least-privilege
+        // runtime role whose RLS policy enforces location consent.
+        $runtime = null;
+        $densityError = false;
+
         /*
         |--------------------------------------------------------------------------
         | GRID COORDINATE EXPRESSIONS
@@ -109,7 +114,10 @@ class TouristDensityMapController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $densityAreas = DB::table('user_locations as ul')
+        try {
+            $runtime = DB::connection('pgsql_runtime');
+
+            $densityAreas = $runtime->table('user_locations as ul')
             ->join(
                 'profiles as p',
                 'p.id',
@@ -169,36 +177,6 @@ class TouristDensityMapController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | DENSITY SUMMARY
-        |--------------------------------------------------------------------------
-        |
-        | Summary values include only areas that meet
-        | the minimum privacy threshold.
-        |
-        | Suppressed smaller groups are not counted.
-        |
-        */
-
-        $visibleAreaCount = count($densityAreas);
-
-        $visibleTouristCount = array_sum(
-            array_column(
-                $densityAreas,
-                'tourist_count'
-            )
-        );
-
-        $highestAreaCount = $visibleAreaCount > 0
-            ? max(
-                array_column(
-                    $densityAreas,
-                    'tourist_count'
-                )
-            )
-            : 0;
-
-        /*
-        |--------------------------------------------------------------------------
         | ACTIVE TOURIST SPOTS
         |--------------------------------------------------------------------------
         |
@@ -207,7 +185,7 @@ class TouristDensityMapController extends Controller
         |
         */
 
-        $touristSpots = DB::table('tourist_spots')
+            $touristSpots = $runtime->table('tourist_spots')
             ->where('is_active', true)
             ->whereNotNull('location')
             ->select(
@@ -239,6 +217,13 @@ class TouristDensityMapController extends Controller
             return $spot;
         });
 
+        // The identifier is needed only for the server-side schedule lookup;
+        // never include it in the browser payload.
+        $touristSpots = $touristSpots->map(function ($spot) {
+            unset($spot->tourist_id);
+            return $spot;
+        });
+
         /*
         |--------------------------------------------------------------------------
         | GEOFENCE ZONES
@@ -250,7 +235,7 @@ class TouristDensityMapController extends Controller
         |
         */
 
-        $geofenceZones = DB::table('geofence_zones as gz')
+            $geofenceZones = $runtime->table('geofence_zones as gz')
             ->leftJoin(
                 'tourist_spots as ts',
                 'ts.tourist_id',
@@ -277,7 +262,47 @@ class TouristDensityMapController extends Controller
                 ) AS longitude'
             )
             ->orderBy('gz.zone_name')
-            ->get();
+                ->get();
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            // An unavailable database is not an empty density result. Keep
+            // the page renderable without exposing SQL details or raw data.
+            $densityAreas = [];
+            $touristSpots = collect();
+            $geofenceZones = collect();
+            $densityError = true;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | DENSITY SUMMARY
+        |--------------------------------------------------------------------------
+        |
+        | Summary values include only areas that meet
+        | the minimum privacy threshold.
+        |
+        | Suppressed smaller groups are not counted.
+        |
+        */
+
+        $visibleAreaCount = count($densityAreas);
+
+        $visibleTouristCount = array_sum(
+            array_column(
+                $densityAreas,
+                'tourist_count'
+            )
+        );
+
+        $highestAreaCount = $visibleAreaCount > 0
+            ? max(
+                array_column(
+                    $densityAreas,
+                    'tourist_count'
+                )
+            )
+            : 0;
 
         /*
         |--------------------------------------------------------------------------
@@ -304,6 +329,8 @@ class TouristDensityMapController extends Controller
                 'touristSpots' => $touristSpots,
 
                 'geofenceZones' => $geofenceZones,
+
+                'densityError' => $densityError,
             ]
         );
     }

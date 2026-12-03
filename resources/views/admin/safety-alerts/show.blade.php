@@ -148,19 +148,9 @@
                 </span>
 
 
-                @if($alert->is_active)
-
-                    <span class="alert-show-status alert-show-status-active">
-                        Active
-                    </span>
-
-                @else
-
-                    <span class="alert-show-status alert-show-status-inactive">
-                        Inactive
-                    </span>
-
-                @endif
+                <span class="alert-show-status alert-show-status-{{ $alert->effective_status }}">
+                    {{ ucfirst($alert->effective_status) }}
+                </span>
 
             </div>
 
@@ -201,7 +191,7 @@
                     <div class="alert-show-row">
                         <span>Status</span>
                         <strong>
-                            {{ $alert->is_active ? 'Active' : 'Inactive' }}
+                            {{ ucfirst($alert->effective_status) }}
                         </strong>
                     </div>
 

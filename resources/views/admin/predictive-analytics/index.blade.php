@@ -15,6 +15,8 @@
         ($fileStatus['predictions'] ?? false)
         && ($predictedBarangays ?? 0) > 0;
 
+    $isOperationalForecast = (bool) ($selectedDatasetOperational ?? false);
+
     $totalBarangays = $hasPredictions
         ? $predictedBarangays
         : 0;
@@ -54,14 +56,16 @@
 
     </div>
 
-    @if($hasPredictions)
+    @if($isOperationalForecast)
+        <span class="predictive-status">Approved Operational Forecast</span>
+    @elseif($hasPredictions)
         @if($isExperimentalDataset ?? false)
             <span class="predictive-status warning">
                 Experimental Forecast Loaded
             </span>
         @else
-            <span class="predictive-status">
-                {{ $datasetType ?? 'Forecast' }} Loaded
+            <span class="predictive-status warning">
+                Historical Research Output Loaded
             </span>
         @endif
     @else
@@ -71,6 +75,19 @@
     @endif
 
 </div>
+
+@if(!($operationalForecastAvailable ?? false))
+    <div class="predictive-notice">
+        <strong>Operational forecast unavailable</strong>
+        <p>
+            {{ $operationalUnavailableReason ?? 'No approved operational forecast is available.' }}
+        </p>
+        <p>
+            Historical and experimental artifacts remain available for administrator research only.
+            They are not approved geographic safety predictions and are not published to Android.
+        </p>
+    </div>
+@endif
 
 <!-- Dataset Selector -->
 
@@ -219,9 +236,11 @@
 
     <strong>{{ $datasetLabel }}</strong>
     <p class="predictive-notice-status">
-        {{ ($isExperimentalDataset ?? false)
-            ? 'Experimental / non-deployable; not verified current safety conditions.'
-            : ($datasetType ?? 'Forecast dataset') . '.' }}
+        {{ $isOperationalForecast
+            ? 'Approved operational forecast.'
+            : (($isExperimentalDataset ?? false)
+                ? 'Experimental / non-deployable; not verified current safety conditions.'
+                : 'Historical research output; not an approved current forecast.') }}
     </p>
     <p>
         Forecasts are estimates, not observed crime incidents.
@@ -388,7 +407,7 @@
 
             <div class="predictive-info-row">
                 <span>Geographic Coverage</span>
-                <strong>Cebu City Operational Areas</strong>
+                <strong>{{ $isOperationalForecast ? 'Approved Cebu City coverage' : 'Research labels; mapping unverified' }}</strong>
             </div>
 
             <div class="predictive-info-row">
@@ -397,29 +416,37 @@
             </div>
 
             <div class="predictive-info-row">
-                <span>Evaluation Accuracy</span>
+                <span>{{ ($isExperimentalDataset ?? false)
+                    ? 'Evaluation Accuracy (not validated)'
+                    : ($isOperationalForecast ? 'Evaluation Accuracy' : 'Research Evaluation Accuracy') }}</span>
                 <strong>
-                    {{ $accuracyPercentage !== null
+                    {{ ($isExperimentalDataset ?? false)
+                        ? 'Not verified'
+                        : ($accuracyPercentage !== null
                         ? number_format($accuracyPercentage, 2) . '%'
-                        : 'N/A' }}
+                        : 'N/A') }}
                 </strong>
             </div>
 
             <div class="predictive-info-row">
-                <span>Macro F1</span>
+                <span>{{ ($isExperimentalDataset ?? false) ? 'Macro F1 (not validated)' : 'Macro F1' }}</span>
                 <strong>
-                    {{ $evaluationMacroF1 !== null
+                    {{ ($isExperimentalDataset ?? false)
+                        ? 'Not verified'
+                        : ($evaluationMacroF1 !== null
                         ? number_format($evaluationMacroF1 * 100, 2) . '%'
-                        : 'N/A' }}
+                        : 'N/A') }}
                 </strong>
             </div>
 
             <div class="predictive-info-row">
-                <span>Balanced Accuracy</span>
+                <span>{{ ($isExperimentalDataset ?? false) ? 'Balanced Accuracy (not validated)' : 'Balanced Accuracy' }}</span>
                 <strong>
-                    {{ $evaluationBalancedAccuracy !== null
+                    {{ ($isExperimentalDataset ?? false)
+                        ? 'Not verified'
+                        : ($evaluationBalancedAccuracy !== null
                         ? number_format($evaluationBalancedAccuracy * 100, 2) . '%'
-                        : 'N/A' }}
+                        : 'N/A') }}
                 </strong>
             </div>
 
@@ -457,7 +484,7 @@
 
         <div class="predictive-card-header">
 
-            <h2>Operational Area Risk Predictions</h2>
+            <h2>{{ $isOperationalForecast ? 'Operational Area Risk Predictions' : 'Research Area Risk Classifications' }}</h2>
 
 
         </div>

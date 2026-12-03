@@ -6,6 +6,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -106,7 +107,7 @@ class ReportController extends Controller
                 'headers' => [
                     'Title',
                     'Alert Level',
-                    'Status',
+                    'Effective Status',
                     'Created At',
                     'Starts At',
                     'Ends At',
@@ -114,7 +115,7 @@ class ReportController extends Controller
                 'columns' => [
                     'title',
                     'alert_level',
-                    'is_active',
+                    'effective_status',
                     'created_at',
                     'starts_at',
                     'ends_at',
@@ -146,7 +147,13 @@ class ReportController extends Controller
 
     private function authorized(): bool
     {
-        return session()->has('admin_user');
+        $admin = session('admin_user', []);
+        $expiresAt = session('supabase_token_expires_at');
+
+        return strtolower(trim((string) data_get($admin, 'role', ''))) === 'admin'
+            && Str::isUuid((string) data_get($admin, 'id', ''))
+            && is_numeric($expiresAt)
+            && (int) $expiresAt > now()->timestamp;
     }
 
     private function isActive($value): bool
@@ -227,6 +234,25 @@ class ReportController extends Controller
         }
 
         return (string) $value;
+    }
+
+    private function effectiveAlertStatus(object $alert, Carbon $now): string
+    {
+        if (!$this->isActive($alert->is_active ?? false)) {
+            return 'Inactive';
+        }
+
+        if ($alert->starts_at !== null
+            && $now->lt(Carbon::parse($alert->starts_at)->utc())) {
+            return 'Scheduled';
+        }
+
+        if ($alert->ends_at !== null
+            && $now->gte(Carbon::parse($alert->ends_at)->utc())) {
+            return 'Expired';
+        }
+
+        return 'Active';
     }
 
     private function prepareReport(Request $request): array
@@ -373,8 +399,12 @@ class ReportController extends Controller
             $query->where('role', 'tourist');
         }
 
+        $selectColumns = $category === 'safety_alerts'
+            ? ['title', 'alert_level', 'is_active', 'created_at', 'starts_at', 'ends_at']
+            : $config['columns'];
+
         $records = $query
-            ->select($config['columns'])
+            ->select($selectColumns)
             ->orderBy($config['date'], 'desc')
             ->get();
 
@@ -384,12 +414,18 @@ class ReportController extends Controller
          * - PDF export
          * - Excel export
          */
+        $reportNow = now()->utc();
+
         $rows = $records->map(
-            function ($record) use ($config) {
+            function ($record) use ($config, $category, $reportNow) {
                 $row = [];
 
                 foreach ($config['columns'] as $column) {
-                    $value = $record->{$column} ?? null;
+                    if ($category === 'safety_alerts' && $column === 'effective_status') {
+                        $value = $this->effectiveAlertStatus($record, $reportNow);
+                    } else {
+                        $value = $record->{$column} ?? null;
+                    }
 
                     $row[] = $this->formatReportValue(
                         $column,
@@ -403,7 +439,8 @@ class ReportController extends Controller
 
         $summary = $this->buildSummary(
             $category,
-            $records
+            $records,
+            $reportNow
         );
 
         return [
@@ -441,7 +478,8 @@ class ReportController extends Controller
 
     private function buildSummary(
         string $category,
-        $records
+        $records,
+        ?Carbon $reportNow = null
     ): array {
         $total = $records->count();
 
@@ -517,10 +555,32 @@ class ReportController extends Controller
                     $total
                 ),
                 $metric(
-                    'Currently Active Alerts',
-                    $records->filter(
-                        fn ($r) => $this->isActive($r->is_active)
-                    )->count()
+                    'Active Alerts',
+                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
+                        $r,
+                        $reportNow ?? now()->utc()
+                    ) === 'Active')->count()
+                ),
+                $metric(
+                    'Scheduled Alerts',
+                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
+                        $r,
+                        $reportNow ?? now()->utc()
+                    ) === 'Scheduled')->count()
+                ),
+                $metric(
+                    'Expired Alerts',
+                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
+                        $r,
+                        $reportNow ?? now()->utc()
+                    ) === 'Expired')->count()
+                ),
+                $metric(
+                    'Inactive Alerts',
+                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
+                        $r,
+                        $reportNow ?? now()->utc()
+                    ) === 'Inactive')->count()
                 ),
             ],
 
@@ -543,7 +603,13 @@ class ReportController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $report = $this->prepareReport($request);
+        try {
+            $report = $this->prepareReport($request);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            return $this->reportUnavailable($exception, 'preview');
+        }
 
         // Keep the preview manageable.
         $report['previewRows'] = array_slice(
@@ -564,7 +630,8 @@ class ReportController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $report = $this->prepareReport($request);
+        try {
+            $report = $this->prepareReport($request);
 
         $filename = 'citypulse-' .
             Str::slug($report['selectedTitle']) .
@@ -572,12 +639,17 @@ class ReportController extends Controller
             now(self::REPORT_TIMEZONE)->format('Ymd-His') .
             '.pdf';
 
-        return Pdf::loadView(
-            'admin.reports.pdf',
-            $report
-        )
-            ->setPaper('a4', 'landscape')
-            ->download($filename);
+            return Pdf::loadView(
+                'admin.reports.pdf',
+                $report
+            )
+                ->setPaper('a4', 'landscape')
+                ->download($filename);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            return $this->exportUnavailable($exception, 'PDF');
+        }
     }
 
     public function exportExcel(Request $request)
@@ -586,7 +658,8 @@ class ReportController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $report = $this->prepareReport($request);
+        try {
+            $report = $this->prepareReport($request);
 
         $spreadsheet = new Spreadsheet();
 
@@ -806,19 +879,56 @@ class ReportController extends Controller
             now(self::REPORT_TIMEZONE)->format('Ymd-His') .
             '.xlsx';
 
-        return response()->streamDownload(
-            function () use ($spreadsheet) {
-                $writer = new Xlsx($spreadsheet);
+            $stream = fopen('php://temp', 'w+b');
+            $writer = new Xlsx($spreadsheet);
+            $writer->save($stream);
+            rewind($stream);
+            $xlsx = stream_get_contents($stream);
+            fclose($stream);
+            $spreadsheet->disconnectWorksheets();
 
-                $writer->save('php://output');
+            return response()->streamDownload(
+                function () use ($xlsx) {
+                    echo $xlsx;
+                },
+                $filename,
+                [
+                    'Content-Type' =>
+                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ]
+            );
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            return $this->exportUnavailable($exception, 'XLSX');
+        }
+    }
 
-                $spreadsheet->disconnectWorksheets();
-            },
-            $filename,
-            [
-                'Content-Type' =>
-                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            ]
+    private function reportUnavailable(\Throwable $exception, string $operation)
+    {
+        Log::error('CityPulse report operation failed', [
+            'operation' => $operation,
+            'category' => request()->input('category'),
+            'exception' => get_class($exception),
+        ]);
+
+        return response()->view(
+            'admin.reports.unavailable',
+            ['operation' => $operation],
+            503
         );
+    }
+
+    private function exportUnavailable(\Throwable $exception, string $format)
+    {
+        Log::error('CityPulse report export failed', [
+            'format' => $format,
+            'category' => request()->input('category'),
+            'exception' => get_class($exception),
+        ]);
+
+        return response()->json([
+            'message' => "Unable to generate the {$format} report right now.",
+        ], 503);
     }
 }

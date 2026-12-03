@@ -93,6 +93,9 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertViewHas('historicalDataCutoff', '2026-06-30');
         $response->assertViewHas('inputFeaturePeriod', '2026-06');
         $response->assertViewHas('forecastHorizon', '1 month ahead');
+        $response->assertViewHas('selectedDatasetOperational', false);
+        $response->assertViewHas('operationalForecastAvailable', false);
+        $response->assertSee('Operational forecast unavailable');
         $response->assertViewHas('predictedBarangays', 80);
         $response->assertViewHas('riskDistribution', [
             'Low' => 27,
@@ -124,6 +127,8 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertViewHas('isExperimentalDataset', true);
         $response->assertViewHas('datasetType', 'Experimental');
         $response->assertViewHas('historicalDataCutoff', '2026-06-30');
+        $response->assertViewHas('selectedDatasetOperational', false);
+        $response->assertViewHas('operationalForecastAvailable', false);
         $response->assertViewHas('predictedBarangays', 80);
         $response->assertViewHas('deploymentEligibility', 'Not eligible — experimental forecast and unresolved official PSGC mapping');
         $response->assertViewHas('geographicValidationStatus', 'UNVERIFIED — operational labels are not fully mapped to official boundaries');
@@ -131,6 +136,10 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertViewHas('nextPredictionPeriod', '2027-01');
         $response->assertViewHas('nextForecastReadiness', 'Not ready — verified July 2026 crime inputs are unavailable.');
         $response->assertSee('Experimental / non-deployable');
+        $response->assertSee('Evaluation Accuracy (not validated)');
+        $response->assertSee('Macro F1 (not validated)');
+        $response->assertSee('Balanced Accuracy (not validated)');
+        $response->assertSee('Not verified');
         $response->assertSee('not verified current safety conditions');
     }
 

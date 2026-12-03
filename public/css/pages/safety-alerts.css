@@ -469,6 +469,18 @@
     color: var(--secondary-text);
 }
 
+.alerts-status-scheduled {
+    background: #FEF3C7;
+
+    color: #92400E;
+}
+
+.alerts-status-expired {
+    background: #FFEDD5;
+
+    color: #9A3412;
+}
+
 
 /* Dates */
 

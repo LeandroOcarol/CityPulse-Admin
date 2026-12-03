@@ -66,6 +66,47 @@ class ForecastRegistryTest extends TestCase
         $this->assertFalse($registry->artifactIsValid($registry->all()['forecast-01'] ?? []));
     }
 
+    public function test_operational_availability_requires_explicit_current_approval_and_validation(): void
+    {
+        $registryPath = $this->writeInventory(1);
+        $registry = new ForecastRegistry($registryPath, $this->directory);
+        $dataset = $registry->all()['forecast-01'];
+        $dataset = array_merge($dataset, [
+            'approval_status' => 'APPROVED',
+            'predictive_validation_status' => 'VERIFIED',
+            'geographic_validation_status' => 'VERIFIED',
+            'deployment_eligibility' => 'APPROVED',
+            'experimental' => false,
+        ]);
+
+        $this->assertTrue($registry->operationalAvailability($dataset, '2026-07')['available']);
+
+        foreach ([
+            ['prediction_period' => '2026-08'],
+            ['approval_status' => 'PENDING'],
+            ['geographic_validation_status' => 'UNVERIFIED'],
+            ['predictive_validation_status' => 'NOT VERIFIED'],
+            ['deployment_eligibility' => 'Not eligible'],
+            ['approval_status' => null],
+        ] as $change) {
+            $candidate = array_merge($dataset, $change);
+            $this->assertFalse(
+                $registry->operationalAvailability($candidate, '2026-07')['available']
+            );
+        }
+
+        $missingMetadata = $dataset;
+        unset($missingMetadata['approval_status']);
+        $this->assertFalse(
+            $registry->operationalAvailability($missingMetadata, '2026-07')['available']
+        );
+
+        $experimental = array_merge($dataset, ['experimental' => true]);
+        $this->assertFalse(
+            $registry->operationalAvailability($experimental, '2026-07')['available']
+        );
+    }
+
     /** @return string */
     private function writeInventory(int $count): string
     {

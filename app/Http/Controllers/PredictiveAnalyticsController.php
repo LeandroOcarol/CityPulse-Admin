@@ -42,6 +42,9 @@ class PredictiveAnalyticsController extends Controller
                 'functionalVerificationStatus' => 'NOT VERIFIED',
                 'predictiveValidationStatus' => 'NOT VERIFIED', 'generationTimestamp' => null,
                 'geographicAreaCount' => 0, 'artifactSha256' => null,
+                'operationalForecastAvailable' => false,
+                'operationalUnavailableReason' => 'No valid forecast datasets are registered.',
+                'selectedDatasetOperational' => false,
             ]);
         }
 
@@ -69,6 +72,23 @@ class PredictiveAnalyticsController extends Controller
                 $dataset = $datasets[$datasetKey];
             }
         }
+
+        $selectedOperational = $this->datasetFilesAvailable($dataset)
+            ? $this->forecastRegistry->operationalAvailability($dataset)
+            : [
+                'available' => false,
+                'reason' => 'The selected forecast files are unavailable or invalid.',
+            ];
+
+        $operationalForecastAvailable = collect($datasets)->contains(
+            function (array $candidate): bool {
+                if (! $this->datasetFilesAvailable($candidate)) {
+                    return false;
+                }
+
+                return $this->forecastRegistry->operationalAvailability($candidate)['available'];
+            }
+        );
 
         /*
         |--------------------------------------------------------------------------
@@ -517,6 +537,11 @@ class PredictiveAnalyticsController extends Controller
             'generationTimestamp' => $dataset['generation_timestamp'],
             'geographicAreaCount' => $dataset['geographic_area_count'],
             'artifactSha256' => $dataset['artifact_sha256'],
+            'operationalForecastAvailable' => $operationalForecastAvailable,
+            'operationalUnavailableReason' => $operationalForecastAvailable
+                ? null
+                : ($selectedOperational['reason'] ?? 'No approved operational forecast is available.'),
+            'selectedDatasetOperational' => $selectedOperational['available'],
         ]);
     }
 

@@ -65,6 +65,116 @@ class ForecastRegistry
         return hash_file('sha256', $path) === $expectedHash;
     }
 
+    /**
+     * Determine whether a registered dataset may be presented as operational.
+     *
+     * Research artifacts remain available through all(); this gate deliberately
+     * requires explicit release metadata and never infers approval from a file
+     * being present or functionally reproducible.
+     *
+     * @return array{available: bool, reason: string|null}
+     */
+    public function operationalAvailability(
+        array $dataset,
+        ?string $currentPeriod = null,
+    ): array {
+        foreach ([
+            'metadata_path',
+            'evaluation_path',
+            'confusion_path',
+            'prediction_path',
+            'artifact_sha256',
+        ] as $field) {
+            if (! array_key_exists($field, $dataset) || trim((string) $dataset[$field]) === '') {
+                return [
+                    'available' => false,
+                    'reason' => 'Required forecast artifact metadata is missing.',
+                ];
+            }
+        }
+
+        foreach (['metadata_path', 'evaluation_path', 'confusion_path', 'prediction_path'] as $field) {
+            if (! is_file((string) $dataset[$field]) || ! is_readable((string) $dataset[$field])) {
+                return [
+                    'available' => false,
+                    'reason' => 'Required forecast artifacts are missing or unavailable.',
+                ];
+            }
+        }
+
+        if (! $this->artifactIsValid($dataset)) {
+            return [
+                'available' => false,
+                'reason' => 'Forecast artifact integrity could not be verified.',
+            ];
+        }
+
+        if (($dataset['experimental'] ?? false) === true) {
+            return [
+                'available' => false,
+                'reason' => 'Experimental forecasts are restricted to administrator research.',
+            ];
+        }
+
+        foreach ([
+            'approval_status',
+            'predictive_validation_status',
+            'geographic_validation_status',
+            'deployment_eligibility',
+            'prediction_period',
+            'historical_data_cutoff',
+        ] as $field) {
+            if (! array_key_exists($field, $dataset) || trim((string) $dataset[$field]) === '') {
+                return [
+                    'available' => false,
+                    'reason' => 'Required forecast eligibility metadata is missing.',
+                ];
+            }
+        }
+
+        $currentPeriod ??= now()->format('Y-m');
+        if (
+            ! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $dataset['prediction_period'])
+            || ! preg_match('/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/', (string) $dataset['historical_data_cutoff'])
+            || (string) $dataset['prediction_period'] !== $currentPeriod
+        ) {
+            return [
+                'available' => false,
+                'reason' => 'No forecast is valid for the current forecast period.',
+            ];
+        }
+
+        if (strtoupper((string) $dataset['approval_status']) !== 'APPROVED') {
+            return [
+                'available' => false,
+                'reason' => 'Forecast approval has not been verified.',
+            ];
+        }
+
+        if (strtoupper((string) $dataset['predictive_validation_status']) !== 'VERIFIED') {
+            return [
+                'available' => false,
+                'reason' => 'Predictive validation is not verified.',
+            ];
+        }
+
+        if (strtoupper((string) $dataset['geographic_validation_status']) !== 'VERIFIED') {
+            return [
+                'available' => false,
+                'reason' => 'Geographic mapping is not verified.',
+            ];
+        }
+
+        if (strtoupper((string) $dataset['deployment_eligibility']) !== 'APPROVED') {
+            return [
+                'available' => false,
+                'reason' => 'Deployment eligibility has not been approved.',
+            ];
+        }
+
+        return ['available' => true, 'reason' => null];
+    }
+
     private function normalize(string $key, array $definition): ?array
     {
         $required = [

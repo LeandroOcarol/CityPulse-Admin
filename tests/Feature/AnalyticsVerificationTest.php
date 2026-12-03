@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
 use Mockery;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use ReflectionMethod;
 use Tests\TestCase;
 
 class AnalyticsVerificationTest extends TestCase
@@ -45,9 +47,11 @@ class AnalyticsVerificationTest extends TestCase
         $zones->shouldReceive('orderBy')->once()->andReturnSelf();
         $zones->shouldReceive('get')->once()->andReturn(collect());
 
-        DB::shouldReceive('table')->once()->with('user_locations as ul')->andReturn($density);
-        DB::shouldReceive('table')->once()->with('tourist_spots')->andReturn($spots);
-        DB::shouldReceive('table')->once()->with('geofence_zones as gz')->andReturn($zones);
+        $runtime = Mockery::mock();
+        $runtime->shouldReceive('table')->once()->with('user_locations as ul')->andReturn($density);
+        $runtime->shouldReceive('table')->once()->with('tourist_spots')->andReturn($spots);
+        $runtime->shouldReceive('table')->once()->with('geofence_zones as gz')->andReturn($zones);
+        DB::shouldReceive('connection')->once()->with('pgsql_runtime')->andReturn($runtime);
 
         $response = $this->withSession([
             'admin_user' => ['role' => 'admin'],
@@ -55,6 +59,22 @@ class AnalyticsVerificationTest extends TestCase
         ])->get(route('admin.tourist-density-map.index'));
 
         $response->assertOk();
+    }
+
+    public function test_tourist_density_reports_database_failure_as_unavailable(): void
+    {
+        DB::shouldReceive('connection')
+            ->once()
+            ->with('pgsql_runtime')
+            ->andThrow(new \RuntimeException('synthetic database outage'));
+
+        $response = $this->withSession([
+            'admin_user' => ['role' => 'admin'],
+            'supabase_token_expires_at' => now()->addHour()->timestamp,
+        ])->get(route('admin.tourist-density-map.index'));
+
+        $response->assertOk()
+            ->assertSee('Density Data Unavailable');
     }
 
     public function test_report_exports_return_expected_file_types(): void
@@ -80,10 +100,206 @@ class AnalyticsVerificationTest extends TestCase
         self::assertSame('PK', substr($excel->streamedContent(), 0, 2));
     }
 
+    public function test_report_declares_all_six_categories(): void
+    {
+        $method = new ReflectionMethod(
+            \App\Http\Controllers\ReportController::class,
+            'categories'
+        );
+        $method->setAccessible(true);
+
+        $categories = $method->invoke(
+            app(\App\Http\Controllers\ReportController::class)
+        );
+
+        self::assertSame([
+            'tourist_accounts',
+            'tourist_spots',
+            'incident_reports',
+            'crime_records',
+            'safety_alerts',
+            'trip_history',
+        ], array_keys($categories));
+    }
+
+    public function test_xlsx_contains_filtered_literal_values_and_summary(): void
+    {
+        $query = Mockery::mock();
+        $query->shouldReceive('whereBetween')->once()->andReturnSelf();
+        $query->shouldReceive('where')->once()->with('role', 'tourist')->andReturnSelf();
+        $query->shouldReceive('select')->once()->andReturnSelf();
+        $query->shouldReceive('orderBy')->once()->andReturnSelf();
+        $query->shouldReceive('get')->once()->andReturn(collect([
+            (object) [
+                'created_at' => '2026-11-10 08:00:00+00',
+                'is_active' => true,
+            ],
+        ]));
+        DB::shouldReceive('table')->once()->with('profiles')->andReturn($query);
+
+        $response = $this->withSession($this->adminSession())
+            ->get(route('admin.reports.export.excel', [
+                'category' => 'tourist_accounts',
+                'start_date' => '2026-11-01',
+                'end_date' => '2026-11-30',
+                'visualization' => '0',
+            ]));
+
+        $path = tempnam(sys_get_temp_dir(), 'citypulse-report-');
+        file_put_contents($path, $response->streamedContent());
+
+        try {
+            $workbook = IOFactory::load($path);
+            $summary = $workbook->getSheetByName('Report Summary');
+            $details = $workbook->getSheetByName('Report Details');
+
+            self::assertSame('Total Tourist Accounts', $summary->getCell('A6')->getValue());
+            self::assertSame(1, $summary->getCell('B6')->getValue());
+            self::assertSame('Active', $details->getCell('B2')->getValue());
+            self::assertSame('Registered At', $details->getCell('A1')->getValue());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_safety_alert_report_uses_exact_effective_boundaries(): void
+    {
+        $controller = app(\App\Http\Controllers\ReportController::class);
+        $method = new ReflectionMethod(
+            \App\Http\Controllers\ReportController::class,
+            'effectiveAlertStatus'
+        );
+        $method->setAccessible(true);
+        $now = now()->utc();
+
+        self::assertSame('Scheduled', $method->invoke($controller, (object) [
+            'is_active' => true,
+            'starts_at' => $now->copy()->addSecond(),
+            'ends_at' => null,
+        ], $now));
+        self::assertSame('Active', $method->invoke($controller, (object) [
+            'is_active' => true,
+            'starts_at' => $now,
+            'ends_at' => $now->copy()->addSecond(),
+        ], $now));
+        self::assertSame('Expired', $method->invoke($controller, (object) [
+            'is_active' => true,
+            'starts_at' => $now->copy()->subHour(),
+            'ends_at' => $now,
+        ], $now));
+        self::assertSame('Inactive', $method->invoke($controller, (object) [
+            'is_active' => false,
+            'starts_at' => $now->copy()->subHour(),
+            'ends_at' => null,
+        ], $now));
+    }
+
+    public function test_xlsx_keeps_formula_like_values_as_literal_strings(): void
+    {
+        $query = Mockery::mock();
+        $query->shouldReceive('whereBetween')->once()->andReturnSelf();
+        $query->shouldReceive('select')->once()->andReturnSelf();
+        $query->shouldReceive('orderBy')->once()->andReturnSelf();
+        $query->shouldReceive('get')->once()->andReturn(collect([
+            (object) [
+                'name' => '=1+1',
+                'category' => 'Tourist',
+                'address' => 'Test address',
+                'is_active' => true,
+                'created_at' => '2026-11-10 08:00:00+00',
+            ],
+        ]));
+        DB::shouldReceive('table')->once()->with('tourist_spots')->andReturn($query);
+
+        $response = $this->withSession($this->adminSession())
+            ->get(route('admin.reports.export.excel', [
+                'category' => 'tourist_spots',
+                'start_date' => '2026-11-01',
+                'end_date' => '2026-11-30',
+            ]));
+
+        $path = tempnam(sys_get_temp_dir(), 'citypulse-formula-');
+        file_put_contents($path, $response->streamedContent());
+
+        try {
+            $workbook = IOFactory::load($path);
+            $cell = $workbook->getSheetByName('Report Details')->getCell('A2');
+
+            self::assertSame('=1+1', $cell->getValue());
+            self::assertSame('s', $cell->getDataType());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_expired_or_invalid_sessions_are_rejected_by_report_routes(): void
+    {
+        $session = [
+            'admin_user' => [
+                'id' => '11111111-1111-4111-8111-111111111111',
+                'role' => 'admin',
+            ],
+            'supabase_token_expires_at' => now()->subSecond()->timestamp,
+        ];
+
+        $this->withSession($session)
+            ->get(route('admin.reports.index'))
+            ->assertRedirect(route('admin.login'));
+
+        $this->withSession([
+            'admin_user' => [
+                'id' => 'not-a-uuid',
+                'role' => 'admin',
+            ],
+            'supabase_token_expires_at' => now()->addHour()->timestamp,
+        ])->get(route('admin.reports.index'))
+            ->assertRedirect(route('admin.login'));
+    }
+
+    public function test_database_failure_returns_unavailable_export_response(): void
+    {
+        DB::shouldReceive('table')
+            ->once()
+            ->with('incidents')
+            ->andThrow(new \RuntimeException('isolated database failure'));
+
+        $response = $this->withSession($this->adminSession())
+            ->getJson(route('admin.reports.export.excel', [
+                'category' => 'incident_reports',
+                'start_date' => '2026-11-01',
+                'end_date' => '2026-11-30',
+            ]));
+
+        $response->assertStatus(503)
+            ->assertJson([
+                'message' => 'Unable to generate the XLSX report right now.',
+            ]);
+    }
+
+    public function test_pdf_generation_failure_returns_unavailable_response(): void
+    {
+        $this->mockIncidentReportQuery();
+
+        \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView')
+            ->once()
+            ->andThrow(new \RuntimeException('isolated PDF failure'));
+
+        $response = $this->withSession($this->adminSession())
+            ->getJson(route('admin.reports.export.pdf', $this->reportFilters()));
+
+        $response->assertStatus(503)
+            ->assertJson([
+                'message' => 'Unable to generate the PDF report right now.',
+            ]);
+    }
+
     private function adminSession(): array
     {
         return [
-            'admin_user' => ['role' => 'admin'],
+            'admin_user' => [
+                'id' => '11111111-1111-4111-8111-111111111111',
+                'role' => 'admin',
+            ],
             'supabase_token_expires_at' => now()->addHour()->timestamp,
         ];
     }

@@ -64,6 +64,12 @@
 
     <!-- Summary Cards -->
 
+    @if($dashboardError)
+        <div class="dashboard-panel dashboard-empty">
+            Dashboard statistics are temporarily unavailable. Please try again later.
+        </div>
+    @endif
+
     <section class="dashboard-stats">
 
         <div class="dashboard-stat-card">
@@ -73,8 +79,9 @@
             </div>
 
             <div class="dashboard-stat-value">
-                {{ number_format($totalTourists) }}
+                {{ $dashboardError ? '—' : number_format($totalTourists) }}
             </div>
+            @if(!$dashboardError)<small>Active: {{ number_format($activeTourists) }} · Inactive: {{ number_format($inactiveTourists) }}</small>@endif
 
         </div>
 
@@ -86,7 +93,7 @@
             </div>
 
             <div class="dashboard-stat-value">
-                {{ number_format($totalSpots) }}
+                {{ $dashboardError ? '—' : number_format($totalSpots) }}
             </div>
 
         </div>
@@ -99,8 +106,9 @@
             </div>
 
             <div class="dashboard-stat-value">
-                {{ number_format($totalIncidents) }}
+                {{ $dashboardError ? '—' : number_format($totalIncidents) }}
             </div>
+            @if(!$dashboardError)<small>Pending: {{ number_format($pendingIncidents) }} · Approved: {{ number_format($approvedIncidents) }} · Rejected: {{ number_format($rejectedIncidents) }}</small>@endif
 
         </div>
 
@@ -112,7 +120,7 @@
             </div>
 
             <div class="dashboard-stat-value">
-                {{ number_format($totalCrimeRecords) }}
+                {{ $dashboardError ? '—' : number_format($totalCrimeRecords) }}
             </div>
 
         </div>
@@ -125,8 +133,9 @@
             </div>
 
             <div class="dashboard-stat-value">
-                {{ number_format($totalSafetyAlerts) }}
+                {{ $dashboardError ? '—' : number_format($totalSafetyAlerts) }}
             </div>
+            @if(!$dashboardError)<small>Active: {{ number_format($activeSafetyAlerts) }} · Scheduled: {{ number_format($scheduledSafetyAlerts) }} · Expired: {{ number_format($expiredSafetyAlerts) }} · Inactive: {{ number_format($inactiveSafetyAlerts) }}</small>@endif
 
         </div>
 
@@ -138,9 +147,16 @@
             </div>
 
             <div class="dashboard-stat-value">
-                {{ number_format($completedTrips) }}
+                {{ $dashboardError ? '—' : number_format($completedTrips) }}
             </div>
 
+        </div>
+
+        <div class="dashboard-stat-card">
+            <div class="dashboard-stat-title">Geofence Zones</div>
+            <div class="dashboard-stat-value">
+                {{ $dashboardError ? '—' : number_format($totalGeofenceZones) }}
+            </div>
         </div>
 
     </section>

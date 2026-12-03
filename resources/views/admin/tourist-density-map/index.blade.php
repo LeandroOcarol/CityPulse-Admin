@@ -33,7 +33,8 @@
 <div class="density-privacy-notice">
     <strong>Privacy-Conscious Tourist Monitoring</strong>
 
-    Tourist locations are grouped into geographic areas.
+    Consenting tourist locations with recent updates are grouped into
+    geographic areas.
     Individual names and GPS markers are not displayed.
 
     An area is published only when at least
@@ -72,7 +73,7 @@
                 <h2>Tourist Activity Distribution</h2>
 
                 <span class="density-muted">
-                    Aggregated density with tourist destinations
+                    Aggregated consenting-tourist density with tourist destinations
                     and geofence zones
                 </span>
             </div>
@@ -136,7 +137,19 @@
 
             <div class="live-tourist-list">
 
-                @forelse ($densityAreas as $index => $area)
+                @if ($densityError)
+
+                    <div class="density-empty-state">
+                        <strong>Density Data Unavailable</strong>
+                        <p>
+                            The consenting-tourist density service is temporarily
+                            unavailable. Please try again later.
+                        </p>
+                    </div>
+
+                @else
+
+                    @forelse ($densityAreas as $index => $area)
 
                     @php
                         $percentage = $highestAreaCount > 0
@@ -188,7 +201,9 @@
 
                     </div>
 
-                @endforelse
+                    @endforelse
+
+                @endif
 
             </div>
 

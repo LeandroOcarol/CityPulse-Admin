@@ -55,6 +55,16 @@
         </div>
 
         <div class="alerts-summary-card">
+            <span>Scheduled</span>
+            <strong>{{ number_format($scheduledAlerts) }}</strong>
+        </div>
+
+        <div class="alerts-summary-card">
+            <span>Expired</span>
+            <strong>{{ number_format($expiredAlerts) }}</strong>
+        </div>
+
+        <div class="alerts-summary-card">
             <span>Emergency</span>
             <strong>{{ number_format($emergencyAlerts) }}</strong>
         </div>
@@ -107,10 +117,24 @@
                     </option>
 
                     <option
+                        value="scheduled"
+                        {{ $status === 'scheduled' ? 'selected' : '' }}
+                    >
+                        Scheduled
+                    </option>
+
+                    <option
                         value="active"
                         {{ $status === 'active' ? 'selected' : '' }}
                     >
                         Active
+                    </option>
+
+                    <option
+                        value="expired"
+                        {{ $status === 'expired' ? 'selected' : '' }}
+                    >
+                        Expired
                     </option>
 
                     <option
@@ -223,7 +247,7 @@
                         @endphp
 
 
-                        <tr class="{{ !$alert->is_active ? 'alerts-row-inactive' : '' }}">
+                        <tr class="{{ $alert->effective_status === 'inactive' ? 'alerts-row-inactive' : '' }}">
 
                             <td>
 
@@ -274,19 +298,9 @@
 
                             <td>
 
-                                @if($alert->is_active)
-
-                                    <span class="alerts-status alerts-status-active">
-                                        Active
-                                    </span>
-
-                                @else
-
-                                    <span class="alerts-status alerts-status-inactive">
-                                        Inactive
-                                    </span>
-
-                                @endif
+                                <span class="alerts-status alerts-status-{{ $alert->effective_status }}">
+                                    {{ ucfirst($alert->effective_status) }}
+                                </span>
 
                             </td>
 
