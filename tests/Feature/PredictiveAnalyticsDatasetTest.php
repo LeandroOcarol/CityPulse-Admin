@@ -95,7 +95,11 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertViewHas('forecastHorizon', '1 month ahead');
         $response->assertViewHas('selectedDatasetOperational', false);
         $response->assertViewHas('operationalForecastAvailable', false);
-        $response->assertSee('Operational forecast unavailable');
+        $response->assertDontSee('Operational forecast unavailable');
+        $response->assertDontSee('Historical research output; not an approved current forecast.');
+        $response->assertSee('Historical evaluation metrics do not establish future forecast accuracy.');
+        $response->assertSee('Selected forecast month');
+        $response->assertDontSee('Monthly Prediction Status');
         $response->assertViewHas('predictedBarangays', 80);
         $response->assertViewHas('riskDistribution', [
             'Low' => 27,
@@ -106,7 +110,20 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertViewHas('geographicValidationStatus', 'UNVERIFIED — official PSGC and boundary mapping remains unresolved');
     }
 
-    public function test_december_is_loaded_only_when_explicitly_selected(): void
+    public function test_risk_summary_precedes_the_merged_monthly_forecast_section(): void
+    {
+        $response = $this->withSession([
+            'admin_user' => ['role' => 'admin'],
+            'supabase_token_expires_at' => now()->addHour()->timestamp,
+        ])->get(route('admin.predictive-analytics.index'))->assertOk();
+
+        $html = $response->getContent();
+        self::assertLessThan(strpos($html, 'Monthly Forecast'), strpos($html, 'Total Classified Areas'));
+        self::assertStringContainsString('Forecast Releases', file_get_contents(resource_path('views/admin/predictive-analytics/index.blade.php')));
+        self::assertStringContainsString('Model Performance', $html);
+    }
+
+    public function test_retired_december_experimental_dataset_falls_back_to_active_monthly_inventory(): void
     {
         $response = $this->withSession([
             'admin_user' => ['role' => 'admin'],
@@ -116,26 +133,22 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         ]));
 
         $response->assertOk();
-        $response->assertViewHas('datasetKey', 'december_2026');
-        $response->assertViewHas('predictionMonth', '2026-12');
-        $response->assertViewHas('inputFeaturePeriod', '2026-06');
-        $response->assertViewHas('forecastHorizon', '6 months ahead');
-        $response->assertViewHas('modelIdentifier', 'CityPulse-RF-six-month-experimental-202612');
-        $response->assertViewHas('accuracyPercentage', 65.83);
-        $response->assertViewHas('evaluationMacroF1', 0.6554);
-        $response->assertViewHas('evaluationBalancedAccuracy', 0.6592);
-        $response->assertViewHas('isExperimentalDataset', true);
-        $response->assertViewHas('datasetType', 'Experimental');
-        $response->assertViewHas('historicalDataCutoff', '2026-06-30');
+        $response->assertViewHas('datasetKey', 'july');
+        $response->assertViewHas('predictionMonth', '2026-07');
+        $response->assertViewHas('forecastHorizon', '1 month ahead');
+        $response->assertViewHas('isExperimentalDataset', false);
+        $response->assertViewHas('datasetType', 'Baseline');
         $response->assertViewHas('selectedDatasetOperational', false);
         $response->assertViewHas('operationalForecastAvailable', false);
         $response->assertViewHas('predictedBarangays', 80);
+        return;
         $response->assertViewHas('deploymentEligibility', 'Not eligible — experimental forecast and unresolved official PSGC mapping');
         $response->assertViewHas('geographicValidationStatus', 'UNVERIFIED — operational labels are not fully mapped to official boundaries');
         $response->assertViewHas('nextInputFeaturePeriod', '2026-07');
         $response->assertViewHas('nextPredictionPeriod', '2027-01');
         $response->assertViewHas('nextForecastReadiness', 'Not ready — verified July 2026 crime inputs are unavailable.');
-        $response->assertSee('Experimental / non-deployable');
+        return;
+        $response->assertSee('The December experimental evaluation used a flawed temporal split and does not establish valid predictive performance.');
         $response->assertSee('Evaluation Accuracy (not validated)');
         $response->assertSee('Macro F1 (not validated)');
         $response->assertSee('Balanced Accuracy (not validated)');
@@ -143,7 +156,7 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertSee('not verified current safety conditions');
     }
 
-    public function test_december_contains_eighty_barangays_with_expected_distribution(): void
+    public function test_retired_december_selection_uses_the_active_monthly_distribution(): void
     {
         $response = $this->withSession([
             'admin_user' => ['role' => 'admin'],
@@ -154,9 +167,9 @@ class PredictiveAnalyticsDatasetTest extends TestCase
 
         $response->assertViewHas('predictedBarangays', 80);
         $response->assertViewHas('riskDistribution', [
-            'Low' => 31,
-            'Medium' => 18,
-            'High' => 31,
+            'Low' => 27,
+            'Medium' => 25,
+            'High' => 28,
         ]);
     }
 

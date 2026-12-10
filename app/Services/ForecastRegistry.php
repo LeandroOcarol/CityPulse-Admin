@@ -43,6 +43,12 @@ class ForecastRegistry
                 continue;
             }
 
+            // Discontinued experimental runs remain in the source registry for
+            // provenance, but never enter active selection or delivery paths.
+            if (($definition['archived'] ?? false) === true) {
+                continue;
+            }
+
             $normalized = $this->normalize($key, $definition);
 
             if ($normalized !== null) {
@@ -50,7 +56,74 @@ class ForecastRegistry
             }
         }
 
+        $generatedPath = storage_path('app/private/predictive-analytics/monthly-runs/registry.json');
+        if (is_file($generatedPath) && is_readable($generatedPath)) {
+            $lock = fopen($generatedPath . '.lock', 'c');
+            if ($lock !== false && flock($lock, LOCK_SH)) {
+                try {
+                    $generated = json_decode((string) file_get_contents($generatedPath), true);
+                    foreach (($generated['datasets'] ?? []) as $key => $definition) {
+                        if (is_string($key) && is_array($definition)) {
+                            if (($definition['archived'] ?? false) === true) continue;
+                            $normalized = $this->normalize($key, $definition);
+                            if ($normalized !== null) $datasets[$key] = $normalized;
+                        }
+                    }
+                } finally { flock($lock, LOCK_UN); fclose($lock); }
+            } elseif (is_resource($lock)) fclose($lock);
+        }
+
         return $datasets;
+    }
+
+    public function registerGenerated(string $key, array $definition): void
+    {
+        $path = storage_path('app/private/predictive-analytics/monthly-runs/registry.json');
+        if (!is_dir(dirname($path))) mkdir(dirname($path), 0775, true);
+        $lock = fopen($path . '.lock', 'c');
+        if ($lock === false || ! flock($lock, LOCK_EX)) {
+            if (is_resource($lock)) fclose($lock);
+            throw new RuntimeException('Forecast registry is temporarily unavailable.');
+        }
+        try {
+            $registry = is_file($path) ? json_decode((string) file_get_contents($path), true) : [];
+            if (!is_array($registry)) $registry = [];
+            $registry['schema_version'] = 1;
+            $registry['datasets'] ??= [];
+            foreach (['metadata_path', 'evaluation_path', 'confusion_path', 'prediction_path', 'baseline_artifact_path'] as $field) {
+                if (isset($definition[$field])) $definition[$field] = $this->relativeArtifactPath((string) $definition[$field]);
+            }
+            $registry['datasets'][$key] = $definition;
+            $temporary = $path . '.tmp.' . bin2hex(random_bytes(8));
+            if (file_put_contents($temporary, json_encode($registry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX) === false || ! rename($temporary, $path)) {
+                @unlink($temporary ?? '');
+                throw new RuntimeException('Forecast registry could not be updated atomically.');
+            }
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function relativeArtifactPath(string $path): string
+    {
+        $root = rtrim(storage_path(self::ARTIFACT_ROOT), '\\/') . DIRECTORY_SEPARATOR;
+        return str_starts_with($path, $root) ? substr($path, strlen($root)) : $path;
+    }
+
+    public function updateGenerated(string $key, array $definition): void
+    {
+        $path = storage_path('app/private/predictive-analytics/monthly-runs/registry.json');
+        $lock = fopen($path . '.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) throw new RuntimeException('Forecast registry is temporarily unavailable.');
+        try {
+            if (!is_file($path)) throw new RuntimeException('Generated forecast registry is unavailable.');
+            $registry = json_decode((string) file_get_contents($path), true);
+            if (!is_array($registry) || !isset($registry['datasets'][$key])) throw new RuntimeException('Generated forecast version was not found.');
+            $registry['datasets'][$key] = $definition;
+            $tmp = $path . '.tmp.' . bin2hex(random_bytes(8));
+            if (file_put_contents($tmp, json_encode($registry, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX) === false || !rename($tmp, $path)) throw new RuntimeException('Forecast registry could not be updated atomically.');
+        } finally { flock($lock, LOCK_UN); fclose($lock); }
     }
 
     public function artifactIsValid(array $dataset): bool
@@ -58,11 +131,39 @@ class ForecastRegistry
         $path = $dataset['prediction_path'] ?? null;
         $expectedHash = strtolower((string) ($dataset['artifact_sha256'] ?? ''));
 
-        if (! is_string($path) || ! is_file($path) || $expectedHash === '') {
+        $root = realpath($this->storageRoot ?? storage_path(self::ARTIFACT_ROOT));
+        $resolved = is_string($path) && $root !== false ? $this->resolveArtifactPath($root, $path) : null;
+        if ($resolved === null || ! preg_match('/^[0-9a-f]{64}$/', $expectedHash)) {
             return false;
         }
 
-        return hash_file('sha256', $path) === $expectedHash;
+        return hash_equals($expectedHash, strtolower((string) hash_file('sha256', $resolved)));
+    }
+
+    /** Validate every recorded private artifact for an operational run. */
+    public function operationalArtifactsAreValid(array $dataset): bool
+    {
+        $fields = [
+            'training_artifact_path' => 'training_artifact_sha256',
+            'candidate_artifact_path' => 'candidate_artifact_sha256',
+            'model_artifact_path' => 'model_artifact_sha256',
+            'forecast_artifact_path' => 'forecast_artifact_sha256',
+            'evaluation_artifact_path' => 'evaluation_artifact_sha256',
+            'confusion_artifact_path' => 'confusion_artifact_sha256',
+        ];
+        if (array_key_exists('baseline_artifact_path', $dataset)) $fields['baseline_artifact_path'] = 'baseline_artifact_sha256';
+        if (array_key_exists('prediction_csv_sha256', $dataset)) $fields['prediction_path'] = 'prediction_csv_sha256';
+        $root = realpath($this->storageRoot ?? storage_path(self::ARTIFACT_ROOT));
+        if ($root === false) return false;
+        foreach ($fields as $pathField => $hashField) {
+            $path = (string) ($dataset[$pathField] ?? '');
+            $expected = strtolower((string) ($dataset[$hashField] ?? ''));
+            if ($path === '' || !preg_match('/^[0-9a-f]{64}$/', $expected)) return false;
+            $resolved = realpath($path) ?: realpath($root.DIRECTORY_SEPARATOR.ltrim($path, '/\\'));
+            if ($resolved === false || !is_file($resolved) || !is_readable($resolved) || !str_starts_with($resolved, rtrim($root, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)) return false;
+            if (!hash_equals($expected, strtolower((string) hash_file('sha256', $resolved)))) return false;
+        }
+        return true;
     }
 
     /**
@@ -114,6 +215,13 @@ class ForecastRegistry
                 'available' => false,
                 'reason' => 'Experimental forecasts are restricted to administrator research.',
             ];
+        }
+
+        if (($dataset['input_mode'] ?? null) !== 'operational' || !array_key_exists('experimental', $dataset) || !is_bool($dataset['experimental'])) {
+            return ['available' => false, 'reason' => 'Operational source and experimental status must be explicit.'];
+        }
+        if (!$this->operationalArtifactsAreValid($dataset)) {
+            return ['available' => false, 'reason' => 'One or more forecast artifacts are missing, modified, or outside private storage.'];
         }
 
         foreach ([
@@ -243,7 +351,7 @@ class ForecastRegistry
             return null;
         }
 
-        $candidate = realpath($root . DIRECTORY_SEPARATOR . ltrim($relativePath, '/\\'));
+        $candidate = realpath($relativePath) ?: realpath($root . DIRECTORY_SEPARATOR . ltrim($relativePath, '/\\'));
 
         if ($candidate === false || ! is_file($candidate) || ! is_readable($candidate)) {
             return null;

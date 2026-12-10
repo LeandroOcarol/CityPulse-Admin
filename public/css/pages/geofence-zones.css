@@ -386,3 +386,287 @@
         flex: 1 1 100%;
     }
 }
+
+/* Approved directory layout refinement */
+.geofence-summary {
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.geofence-summary-card {
+    min-height: 90px;
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 16px 18px;
+}
+
+.geofence-summary-card span {
+    font-size: 12px;
+    line-height: 1.25;
+}
+
+.geofence-summary-card strong {
+    font-size: 28px;
+    line-height: 1.1;
+}
+
+.geofence-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.geofence-map-card,
+.geofence-list-card {
+    width: 100%;
+}
+
+#geofenceMap {
+    height: 480px;
+}
+
+.geofence-map-legend {
+    gap: 14px 18px;
+}
+
+.geofence-map-disclaimer {
+    margin-left: auto;
+    color: #687a6d;
+    font-size: 11px;
+}
+
+.geofence-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.geofence-table {
+    width: 100%;
+    min-width: 820px;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.geofence-table th,
+.geofence-table td {
+    padding: 13px 16px;
+    border-bottom: 1px solid #ecf0ed;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.geofence-table th {
+    background: #f7faf8;
+    color: #687a6d;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.geofence-table th:nth-child(1) { width: 25%; }
+.geofence-table th:nth-child(2) { width: 14%; }
+.geofence-table th:nth-child(3) { width: 11%; }
+.geofence-table th:nth-child(4) { width: 32%; }
+.geofence-table th:nth-child(5) { width: 18%; }
+
+.geofence-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.geofence-table tbody tr:hover {
+    background: #fbfdfb;
+}
+
+.geofence-zone-name-cell {
+    overflow-wrap: break-word;
+}
+
+.geofence-zone-item {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+}
+
+.geofence-zone-item:focus-visible {
+    outline: 2px solid #198b46;
+    outline-offset: 3px;
+}
+
+.geofence-zone-item strong {
+    color: #253d2b;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.geofence-zone-item span {
+    color: #718075;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.geofence-zone-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 25px;
+    padding: 4px 9px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.geofence-zone-badge-safe {
+    background: #edf8f0;
+    color: #286b3e;
+}
+
+.geofence-zone-badge-medium-risk {
+    background: #fff5dc;
+    color: #9a6200;
+}
+
+.geofence-zone-badge-high-risk {
+    background: #fff0ef;
+    color: #a32c23;
+}
+
+.geofence-zone-badge-tourist {
+    background: #edf4ff;
+    color: #2459a6;
+}
+
+.geofence-radius-cell {
+    color: #253d2b;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.geofence-alert-message-cell {
+    color: #435449;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: break-word;
+}
+
+.geofence-zone-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+.geofence-edit-link,
+.geofence-delete-button {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.geofence-directory-list {
+    max-height: 400px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #b8c6bb transparent;
+    scrollbar-width: thin;
+}
+
+.geofence-directory-list::-webkit-scrollbar {
+    width: 7px;
+}
+
+.geofence-directory-list::-webkit-scrollbar-thumb {
+    background: #b8c6bb;
+    border-radius: 10px;
+}
+
+.geofence-directory-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.geofence-directory-list:focus-visible {
+    outline: 2px solid #198b46;
+    outline-offset: 2px;
+}
+
+.geofence-directory-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 13px 16px;
+    border-bottom: 1px solid #ecf0ed;
+}
+
+.geofence-directory-row:last-child {
+    border-bottom: 0;
+}
+
+.geofence-directory-details {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.geofence-directory-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.geofence-alert-message-cell {
+    margin: 7px 0 0;
+}
+
+.geofence-zone-actions {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 700px) {
+    .geofence-directory-row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .geofence-zone-actions {
+        width: 100%;
+    }
+}
+
+.geofence-empty {
+    padding: 32px 16px !important;
+    color: #738175;
+    font-size: 13px;
+    text-align: center !important;
+}
+
+@media (max-width: 700px) {
+    #geofenceMap {
+        height: 400px;
+    }
+
+    .geofence-map-disclaimer {
+        width: 100%;
+        margin-left: 0;
+    }
+}

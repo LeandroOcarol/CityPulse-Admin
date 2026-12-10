@@ -40,15 +40,6 @@
     </div>
 @endif
 
-<div class="geofence-notice">
-    <strong>Geofence Zone Management</strong>
-    Administrators can create, edit, and delete eligible
-    unlinked geofence zones.
-    Changes are saved to the shared CityPulse database.
-    Emergency zones and landmark-linked zones remain protected.
-    Zones referenced by incident reports cannot be deleted.
-</div>
-
 <section class="geofence-summary">
     <div class="geofence-summary-card">
         <span>Total Supported Zones</span>
@@ -119,10 +110,6 @@
 
         <div class="geofence-map-legend">
             <span class="geofence-legend-item">
-                <i class="geofence-legend-dot geofence-legend-safe"></i>
-                Safe
-            </span>
-            <span class="geofence-legend-item">
                 <i class="geofence-legend-dot geofence-legend-medium"></i>
                 Medium Risk
             </span>
@@ -134,11 +121,13 @@
                 <i class="geofence-legend-dot geofence-legend-tourist"></i>
                 Tourist
             </span>
+            <span class="geofence-map-disclaimer">
+                Tourist zones do not indicate guaranteed safety.
+            </span>
         </div>
     </section>
 
-    <div class="geofence-side-column">
-        <section class="geofence-list-card">
+    <section class="geofence-list-card">
             <div class="geofence-card-header">
                 <h2>Zone Directory</h2>
                 <span>
@@ -146,44 +135,36 @@
                 </span>
             </div>
 
-            <div class="geofence-list">
+            <div class="geofence-directory-list" tabindex="0" aria-label="Geofence zone directory">
                 @forelse ($zones as $index => $zone)
-                    <div class="geofence-zone-row">
-                        <button
-                            type="button"
-                            class="geofence-zone-item"
-                            data-zone-index="{{ $index }}"
-                        >
-                            <div class="geofence-zone-item-heading">
+                    <div class="geofence-directory-row">
+                        <div class="geofence-directory-details">
+                            <button
+                                type="button"
+                                class="geofence-zone-item"
+                                data-zone-index="{{ $index }}"
+                            >
                                 <strong>
                                     {{ $zone['zone_name'] ?: 'Unnamed Zone' }}
                                 </strong>
-                                <span class="geofence-zone-badge">
+                                @if ($zone['tourist_spot_name'])
+                                    <span>
+                                        {{ $zone['tourist_spot_name'] }}
+                                    </span>
+                                @endif
+                            </button>
+                            <div class="geofence-directory-meta">
+                                <span class="geofence-zone-badge geofence-zone-badge-{{ \Illuminate\Support\Str::slug($zone['zone_type']) }}">
                                     {{ $zone['zone_type'] }}
                                 </span>
+                                <span class="geofence-radius-cell">
+                                    {{ number_format($zone['radius_meters']) }}&nbsp;m
+                                </span>
                             </div>
-
-                            <div class="geofence-zone-meta">
-                                Radius:
-                                {{ number_format($zone['radius_meters']) }}
-                                meters
-
-                                @if ($zone['tourist_spot_name'])
-                                    <div>
-                                        Tourist Spot:
-                                        {{ $zone['tourist_spot_name'] }}
-                                    </div>
-                                @endif
-
-                                @if ($zone['alert_message'])
-                                    <div>
-                                        Alert:
-                                        {{ $zone['alert_message'] }}
-                                    </div>
-                                @endif
-                            </div>
-                        </button>
-
+                            <p class="geofence-alert-message-cell">
+                                {{ $zone['alert_message'] ?: '—' }}
+                            </p>
+                        </div>
                         <div class="geofence-zone-actions">
                             <a
                                 class="geofence-edit-link"
@@ -217,38 +198,7 @@
                     </div>
                 @endforelse
             </div>
-        </section>
-
-        <section class="geofence-info-card">
-            <strong>Geofence Information</strong>
-
-            <p>
-                Green, amber, and red indicate configured
-                safety classifications. Blue identifies
-                tourist destination geofences.
-            </p>
-
-            <p>
-                A tourist destination is not automatically
-                classified as safe. Destination zones
-                and safety-risk zones serve different purposes.
-            </p>
-
-            <p>
-                Authorized administrators can add, edit, and
-                delete eligible unlinked zones. These
-                classifications are not automatically generated
-                by the Random Forest predictive model.
-            </p>
-
-            <p>
-                Changes in the geofence table become visible
-                through the Android-facing database view,
-                but device-side reloading and notification
-                behavior must be verified separately.
-            </p>
-        </section>
-    </div>
+    </section>
 </div>
 @endsection
 

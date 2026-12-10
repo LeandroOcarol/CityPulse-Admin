@@ -115,6 +115,23 @@ return [
             'sslmode' => env('DB_RUNTIME_SSLMODE', env('DB_SSLMODE', 'prefer')),
         ],
 
+        // Dedicated CCPO connection. It must be provisioned separately from
+        // citypulse_laravel_runtime and granted only the reviewed CCPO scope.
+        'ccpo_runtime' => [
+            'driver' => 'pgsql',
+            'url' => env('CCPO_DB_URL'),
+            'host' => env('CCPO_DB_HOST', '127.0.0.1'),
+            'port' => env('CCPO_DB_PORT', '5432'),
+            'database' => env('CCPO_DB_DATABASE', 'postgres'),
+            'username' => env('CCPO_DB_USERNAME', 'citypulse_ccpo_runtime'),
+            'password' => env('CCPO_DB_PASSWORD'),
+            'charset' => env('CCPO_DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => env('CCPO_DB_SCHEMA', 'public'),
+            'sslmode' => env('CCPO_DB_SSLMODE', 'require'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

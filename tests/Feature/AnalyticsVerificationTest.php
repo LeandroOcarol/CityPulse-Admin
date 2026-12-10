@@ -77,6 +77,26 @@ class AnalyticsVerificationTest extends TestCase
             ->assertSee('Density Data Unavailable');
     }
 
+    public function test_local_demo_mode_uses_synthetic_aggregates_without_location_queries(): void
+    {
+        config()->set('tourist_density.demo_mode', true);
+
+        DB::shouldReceive('connection')
+            ->once()
+            ->with('pgsql_runtime')
+            ->andThrow(new \RuntimeException('optional public map data unavailable'));
+
+        $response = $this->withSession($this->adminSession())
+            ->get(route('admin.tourist-density-map.index'));
+
+        $response->assertOk()
+            ->assertSee('Demonstration Mode — Simulated Data')
+            ->assertSee('Simulated Tourist Locations')
+            ->assertSee('"tourist_count":8', false)
+            ->assertSee('"tourist_count":7', false)
+            ->assertDontSee('demo-tourist-', false);
+    }
+
     public function test_report_exports_return_expected_file_types(): void
     {
         $this->mockIncidentReportQuery();

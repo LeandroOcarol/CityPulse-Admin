@@ -30,6 +30,26 @@
         align-items: center;
     }
 
+    .safety-map-period-selector {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+        padding: 12px 14px;
+        border: 1px solid #d9e5dc;
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    .safety-map-period-selector select {
+        min-width: 220px;
+        padding: 10px 12px;
+        border: 1px solid #d9e5dc;
+        border-radius: 8px;
+        color: #234632;
+    }
+
     .safety-map-filter select {
         min-width: 170px;
         padding: 11px 13px;
@@ -75,7 +95,7 @@
 
     .safety-map-summary {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 15px;
         margin-bottom: 20px;
     }
@@ -103,7 +123,7 @@
 
     .safety-map-summary-card strong {
         color: #168442;
-        font-size: 28px;
+        font-size: 25px;
     }
 
     .safety-map-layout {
@@ -316,7 +336,7 @@
 
         .safety-side-column {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: 1fr;
         }
     }
 

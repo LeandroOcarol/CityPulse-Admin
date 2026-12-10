@@ -47,6 +47,40 @@
         color: #2b5a3b;
     }
 
+    .predictive-dataset-identity {
+        border-top: 0;
+        padding-top: 0;
+    }
+
+    .predictive-inline-notice {
+        margin: 10px 0 14px;
+        padding: 10px 12px;
+        border: 1px solid #ead7a9;
+        border-radius: 8px;
+        background: #fffaf0;
+        color: #795219;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .predictive-overview-note {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid #dce7df;
+        border-radius: 8px;
+        background: #f7faf8;
+        color: #52665a;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .predictive-overview-note strong {
+        color: #315a3e;
+    }
+
     .predictive-notice strong {
         font-weight: 700;
     }
@@ -69,6 +103,19 @@
         flex-direction: column;
         justify-content: center;
         gap: 13px;
+    }
+
+    .predictive-model-details {
+        margin-top: 18px;
+        border-top: 1px solid #edf0ee;
+        padding-top: 14px;
+    }
+
+    .predictive-model-details summary {
+        color: #198b46;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 700;
     }
 
     .predictive-summary-card.high {

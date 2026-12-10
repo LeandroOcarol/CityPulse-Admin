@@ -49,7 +49,7 @@ class ForecastRegistryTest extends TestCase
     {
         $registry = new ForecastRegistry();
 
-        $this->assertSame(['july', 'december_2026'], array_keys($registry->all()));
+        $this->assertSame(['july'], array_keys($registry->all()));
     }
 
     public function test_invalid_hash_and_path_are_excluded_from_inventory(): void
@@ -136,7 +136,8 @@ class ForecastRegistryTest extends TestCase
                 'forecast_horizon' => '1 month ahead',
                 'forecast_horizon_months' => 1,
                 'model_identifier' => 'synthetic-' . $i,
-                'experimental' => true,
+                'experimental' => false,
+                'input_mode' => 'operational',
                 'dataset_type' => 'Synthetic',
                 'historical_data_cutoff' => '2026-06-30',
                 'deployment_eligibility' => 'Not eligible',
@@ -147,6 +148,20 @@ class ForecastRegistryTest extends TestCase
                 'predictive_validation_status' => 'NOT VERIFIED',
                 'generation_timestamp' => null,
                 'artifact_sha256' => $hash,
+                'evidence_fingerprint' => str_repeat('a', 64),
+                'geographic_mapping_version' => 'synthetic-v1',
+                'training_artifact_path' => 'predictions.csv',
+                'candidate_artifact_path' => 'predictions.csv',
+                'model_artifact_path' => 'predictions.csv',
+                'forecast_artifact_path' => 'predictions.csv',
+                'evaluation_artifact_path' => 'predictions.csv',
+                'confusion_artifact_path' => 'predictions.csv',
+                'training_artifact_sha256' => $hash,
+                'candidate_artifact_sha256' => $hash,
+                'model_artifact_sha256' => $hash,
+                'forecast_artifact_sha256' => $hash,
+                'evaluation_artifact_sha256' => $hash,
+                'confusion_artifact_sha256' => $hash,
                 'next_input_feature_period' => null,
                 'next_prediction_period' => null,
                 'next_forecast_readiness' => null,

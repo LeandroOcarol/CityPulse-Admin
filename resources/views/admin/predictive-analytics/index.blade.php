@@ -53,6 +53,7 @@
 
     <div>
         <h1>Predictive Analytics</h1>
+        <p class="page-subtitle">Review registered historical and experimental forecast outputs without publishing them for operational use.</p>
 
     </div>
 
@@ -76,242 +77,71 @@
 
 </div>
 
-@if(!($operationalForecastAvailable ?? false))
-    <div class="predictive-notice">
-        <strong>Operational forecast unavailable</strong>
-        <p>
-            {{ $operationalUnavailableReason ?? 'No approved operational forecast is available.' }}
-        </p>
-        <p>
-            Historical and experimental artifacts remain available for administrator research only.
-            They are not approved geographic safety predictions and are not published to Android.
-        </p>
-    </div>
-@endif
-
-<!-- Dataset Selector -->
-
-<section class="predictive-card predictive-full-width">
-
-    <div class="predictive-card-header">
-
-        <h2>Forecast Dataset</h2>
-
-
-    </div>
-
-    <div class="predictive-card-body">
-
-        @if($datasetError ?? null)
-            <div class="predictive-placeholder">
-                <strong>Dataset selection notice</strong>
-                {{ $datasetError }}
-            </div>
-        @endif
-
-        <form
-            method="GET"
-            action="{{ url()->current() }}"
-            class="predictive-dataset-form"
-        >
-
-            <label for="predictiveDataset">Dataset</label>
-
-            <select
-                id="predictiveDataset"
-                name="dataset"
-                aria-label="Select predictive analytics dataset"
-            >
-                @foreach($datasets as $key => $availableDataset)
-                    <option
-                        value="{{ $key }}"
-                        @selected(($datasetKey ?? 'july') === $key)
-                    >
-                        {{ $availableDataset['label'] }}
-                        · {{ $availableDataset['dataset_type'] }}
-                        · {{ $availableDataset['model_identifier'] }}
-                    </option>
-                @endforeach
-            </select>
-
-            <button type="submit" class="predictive-dataset-button">
-                Display Dataset
-            </button>
-
-        </form>
-
-    </div>
-
-</section>
-
-<!-- Monthly Prediction Status -->
-
-<section class="predictive-card predictive-full-width">
-
-    <div class="predictive-card-header">
-
-        <h2>Monthly Prediction Status</h2>
-
-
-    </div>
-
-    <div class="predictive-card-body">
-
-        <div class="predictive-info-grid predictive-status-grid">
-
-            <div class="predictive-info-row">
-                <span>Forecast Month</span>
-                <strong>{{ $predictionMonth ?? 'Unavailable' }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Input Feature Month</span>
-                <strong>{{ $inputFeaturePeriod }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Forecast Horizon</span>
-                <strong>{{ $forecastHorizon }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Dataset Type</span>
-                <strong>{{ $datasetType }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>{{ ($isExperimentalDataset ?? false) ? 'Historical Evaluation (not validated)' : 'Historical Test Accuracy' }}</span>
-                <strong>
-                    {{ $accuracyPercentage !== null
-                        ? (($isExperimentalDataset ?? false) ? 'Not verified' : number_format($accuracyPercentage, 2) . '%')
-                        : 'Unavailable' }}
-                </strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Deployment Eligibility</span>
-                <strong>{{ $deploymentEligibility }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Geographic Validation</span>
-                <strong>{{ $geographicValidationStatus }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Geographic Areas</span>
-                <strong>{{ number_format($geographicAreaCount ?? 0) }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Functional Verification</span>
-                <strong>{{ $functionalVerificationStatus ?? 'Unavailable' }}</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Predictive Validation</span>
-                <strong>{{ $predictiveValidationStatus ?? 'Unavailable' }}</strong>
-            </div>
-
-        </div>
-
-        @if(($isExperimentalDataset ?? false) && $nextInputFeaturePeriod && $nextPredictionPeriod)
-            <div class="predictive-readiness-note">
-                <strong>Next forecast readiness</strong>
-                <span>
-                    {{ $nextInputFeaturePeriod }} input required for
-                    {{ $nextPredictionPeriod }}.
-                    {{ $nextForecastReadiness }}
-                </span>
-            </div>
-        @endif
-
-    </div>
-
-</section>
-
-<!-- Historical Notice -->
-
-<div class="predictive-notice">
-
-    <strong>{{ $datasetLabel }}</strong>
-    <p class="predictive-notice-status">
-        {{ $isOperationalForecast
-            ? 'Approved operational forecast.'
-            : (($isExperimentalDataset ?? false)
-                ? 'Experimental / non-deployable; not verified current safety conditions.'
-                : 'Historical research output; not an approved current forecast.') }}
-    </p>
-    <p>
-        Forecasts are estimates, not observed crime incidents.
-        Historical evaluation figures are not future forecast accuracy; the December experimental evaluation used a flawed temporal split and is not valid predictive validation.
-        Official geographic mapping remains unverified.
-        Experimental predictions are not deployed to Supabase or
-        Android Safe Route.
-    </p>
-
-</div>
+@if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
+@if ($errors->has('forecast'))<div class="alert alert-danger">{{ $errors->first('forecast') }}</div>@endif
 
 <!-- Risk Summary -->
+<section class="predictive-summary" aria-label="Risk summary">
+    <div class="predictive-summary-card"><span>Total Classified Areas</span><strong>{{ $hasPredictions ? number_format($totalBarangays) : 'N/A' }}</strong><small>Displayed forecast classifications</small></div>
+    <div class="predictive-summary-card high"><span>High Risk Areas</span><strong>{{ $hasPredictions ? number_format($highRisk) : 'N/A' }}</strong><small>Predicted elevated risk</small></div>
+    <div class="predictive-summary-card medium"><span>Medium Risk Areas</span><strong>{{ $hasPredictions ? number_format($mediumRisk) : 'N/A' }}</strong><small>Predicted moderate risk</small></div>
+    <div class="predictive-summary-card low"><span>Low Risk Areas</span><strong>{{ $hasPredictions ? number_format($lowRisk) : 'N/A' }}</strong><small>Predicted lower risk</small></div>
+</section>
 
-<section class="predictive-summary">
-
-    <div class="predictive-summary-card">
-
-        <span>Total Classified Areas</span>
-
-        <strong>
-            {{ $hasPredictions
-                ? number_format($totalBarangays)
-                : 'N/A' }}
-        </strong>
-
-        <small>Estimated forecast classifications</small>
-
+<section class="predictive-card">
+    <div class="predictive-card-header"><div><h2>Monthly Forecast</h2><span>Selected forecast metadata and generation readiness</span></div></div>
+    <div class="predictive-card-body">
+        <form class="predictive-dataset-form" method="GET" action="{{ route('admin.predictive-analytics.index') }}"><label for="forecastDataset">Forecast dataset<select id="forecastDataset" name="dataset">@foreach ($datasets as $key => $forecastDataset)<option value="{{ $key }}" @selected(($datasetKey ?? '') === $key)>{{ $forecastDataset['label'] }} · {{ $forecastDataset['dataset_type'] }}</option>@endforeach</select></label><button class="predictive-dataset-button" type="submit">Display Dataset</button></form>
+        <div class="predictive-info-grid predictive-status-grid">
+            <div class="predictive-info-row"><span>Selected forecast month</span><strong>{{ $formattedMonth }}</strong></div>
+            <div class="predictive-info-row"><span>Historical input cutoff</span><strong>{{ $predictiveReadiness['historical_cutoff'] ?? 'Unavailable' }}</strong></div>
+            <div class="predictive-info-row"><span>Input feature month</span><strong>{{ $inputFeaturePeriod ?? 'Unavailable' }}</strong></div>
+            <div class="predictive-info-row"><span>Forecast horizon</span><strong>{{ $forecastHorizon ?? 'Unavailable' }}</strong></div>
+            <div class="predictive-info-row"><span>Dataset type</span><strong>{{ $datasetType ?? 'Unavailable' }}</strong></div>
+            <div class="predictive-info-row"><span>Operational readiness</span><strong>{{ ($predictiveReadiness['operational_eligible'] ?? false) ? 'Eligible' : 'Research-only / blocked' }}</strong></div>
+        </div>
+        @if (!empty($predictiveReadiness['requirements']))
+            <p class="dataset-research-notice">Generation requirements: {{ implode(' ', $predictiveReadiness['requirements']) }}</p>
+        @else
+            <p class="dataset-research-notice">Generation uses the trusted local Random Forest pipeline. Results are not automatically published.</p>
+            <form method="POST" action="{{ route('admin.predictive-analytics.generate-monthly') }}">
+                @csrf
+                <input type="hidden" name="input_mode" value="research">
+                <button class="btn btn-primary" type="submit">Generate Research Forecast</button>
+            </form>
+            @if (empty($operationalReadiness['requirements']))
+                <form method="POST" action="{{ route('admin.predictive-analytics.generate-monthly') }}">
+                    @csrf
+                    <input type="hidden" name="input_mode" value="operational">
+                    <button class="btn btn-primary" type="submit">Generate Monthly Forecast</button>
+                </form>
+            @else
+                <p class="dataset-research-notice">Operational generation blocked: {{ implode(' ', $operationalReadiness['requirements']) }}</p>
+            @endif
+        @endif
+        <p class="dataset-research-notice">A generated result remains research-only until reporting coverage, geographic mappings, temporal evaluation, and administrative approval are verified.</p>
     </div>
-
-    <div class="predictive-summary-card high">
-
-        <span>High Risk Areas</span>
-
-        <strong>
-            {{ $hasPredictions
-                ? number_format($highRisk)
-                : 'N/A' }}
-        </strong>
-
-        <small>Elevated predicted geographic risk</small>
-
+    @if (!empty($forecastHistory))
+    <div class="predictive-card-header"><div><h2>Forecast Releases &amp; Review</h2><span>Previously generated results and their current workflow status</span></div></div>
+    <div class="predictive-card-body dataset-table-wrap">
+        <table class="dataset-table"><thead><tr><th>Input mode</th><th>Feature month</th><th>Target month</th><th>Historical cutoff</th><th>Model</th><th>Generated</th><th>Evaluation</th><th>Status</th></tr></thead><tbody>
+        @foreach ($forecastHistory as $history)
+            @if (($history['input_mode'] ?? 'research') === 'operational')
+                <div class="dataset-research-notice">Operational version: {{ $history['evaluation_status'] ?? 'unavailable' }}; review {{ $history['review_status'] ?? ($history['approval_status'] ?? 'pending') }}; publication {{ $history['publication_status'] ?? 'unpublished' }}.</div>
+                @if (($history['approval_status'] ?? 'PENDING_REVIEW') === 'PENDING_REVIEW')
+                    <form method="POST" action="{{ route('admin.predictive-analytics.review', ['key' => $history['key']]) }}">@csrf <input type="hidden" name="decision" value="approve"><button class="btn btn-primary" type="submit">Approve Forecast</button></form>
+                    <form method="POST" action="{{ route('admin.predictive-analytics.review', ['key' => $history['key']]) }}">@csrf <input type="hidden" name="decision" value="reject"><input name="notes" required placeholder="Rejection reason"><button class="btn" type="submit">Reject Forecast</button></form>
+                @elseif (($history['approval_status'] ?? null) === 'APPROVED' && ($history['publication_status'] ?? 'UNPUBLISHED') !== 'PUBLISHED')
+                    <form method="POST" action="{{ route('admin.predictive-analytics.publish', ['key' => $history['key']]) }}" onsubmit="return confirm('Publish this eligible forecast?');">@csrf <button class="btn btn-primary" type="submit">Publish Forecast</button></form>
+                @elseif (($history['publication_status'] ?? null) === 'PUBLISHED')
+                    <form method="POST" action="{{ route('admin.predictive-analytics.withdraw', ['key' => $history['key']]) }}" onsubmit="return confirm('Withdraw this forecast?');">@csrf <input name="reason" required placeholder="Withdrawal reason"><button class="btn" type="submit">Withdraw Forecast</button></form>
+                @endif
+            @endif
+            <tr><td>{{ $history['prediction_period'] }}</td><td>{{ $history['historical_data_cutoff'] }}</td><td>{{ $history['model_identifier'] }}</td><td>{{ $history['generation_timestamp'] ?? '—' }}</td><td>{{ $history['deployment_eligibility'] }}</td></tr>
+        @endforeach
+        </tbody></table>
     </div>
-
-    <div class="predictive-summary-card medium">
-
-        <span>Medium Risk Areas</span>
-
-        <strong>
-            {{ $hasPredictions
-                ? number_format($mediumRisk)
-                : 'N/A' }}
-        </strong>
-
-        <small>Moderate predicted geographic risk</small>
-
-    </div>
-
-    <div class="predictive-summary-card low">
-
-        <span>Low Risk Areas</span>
-
-        <strong>
-            {{ $hasPredictions
-                ? number_format($lowRisk)
-                : 'N/A' }}
-        </strong>
-
-        <small>Lower predicted geographic risk</small>
-
-    </div>
-
+    @endif
 </section>
 
 <div class="predictive-grid">
@@ -350,7 +180,7 @@
                             <strong>{{ $level }} Risk</strong>
 
                             <span>
-                                {{ $count }} operational areas
+                                {{ $count }} {{ $isOperationalForecast ? 'operational areas' : 'research areas' }}
                                 ({{ number_format($percentage, 2) }}%)
                             </span>
 
@@ -398,7 +228,7 @@
 
         <div class="predictive-card-header">
 
-            <h2>Prediction Overview</h2>
+            <h2>Model Performance &amp; Validation</h2>
 
 
         </div>
@@ -409,6 +239,10 @@
                 <span>Geographic Coverage</span>
                 <strong>{{ $isOperationalForecast ? 'Approved Cebu City coverage' : 'Research labels; mapping unverified' }}</strong>
             </div>
+
+            <div class="predictive-info-row"><span>Geographic validation</span><strong>{{ $geographicValidationStatus ?? 'Unavailable' }}</strong></div>
+            <div class="predictive-info-row"><span>Predictive validation</span><strong>{{ $predictiveValidationStatus ?? 'Unavailable' }}</strong></div>
+            <div class="predictive-info-row"><span>Deployment eligibility</span><strong>{{ $deploymentEligibility ?? 'Unavailable' }}</strong></div>
 
             <div class="predictive-info-row">
                 <span>Classification Method</span>
@@ -450,35 +284,24 @@
                 </strong>
             </div>
 
-            <div class="predictive-info-row">
-                <span>Prediction Categories</span>
-                <strong>Low, Medium, High</strong>
-            </div>
+            <details class="predictive-model-details"><summary>View Model Details</summary><div class="predictive-info-row"><span>Prediction source</span><strong>Historical Crime Statistics</strong></div><div class="predictive-info-row"><span>Prediction export</span><strong>{{ $predictionSourceFile ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Functional verification</span><strong>{{ $functionalVerificationStatus ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Geographic area count</span><strong>{{ $geographicAreaCount ?? 'Unavailable' }}</strong></div></details>
 
-            <div class="predictive-info-row">
-                <span>Total Prediction Records</span>
-                <strong>
-                    {{ $hasPredictions
-                        ? number_format($totalBarangays)
-                        : 'N/A' }}
-                </strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Prediction Source</span>
-                <strong>Historical Crime Statistics</strong>
-            </div>
-
-            <div class="predictive-info-row">
-                <span>Prediction Export</span>
-                <strong>{{ $predictionSourceFile ?? 'Unavailable' }}</strong>
+            <div class="predictive-overview-note">
+                <strong>Research interpretation</strong>
+                <span>
+                    Forecast values are estimates, not observed crime incidents. Historical evaluation metrics do not establish future forecast accuracy.
+                    @if($isExperimentalDataset ?? false)
+                        Experimental predictions are not verified current safety conditions. The December experimental evaluation used a flawed temporal split and does not establish valid predictive performance.
+                    @endif
+                    Geographic validation: {{ $geographicValidationStatus }}. Unapproved predictions are not deployed to Supabase or Android Safe Route.
+                </span>
             </div>
 
         </div>
 
     </section>
 
-    <!-- Operational Area Risk Prediction Directory -->
+    <!-- Area Risk Classification Directory -->
 
     <section class="predictive-card predictive-full-width">
 
@@ -501,8 +324,8 @@
                         type="search"
                         id="predictiveBarangaySearch"
                         class="predictive-search"
-                        placeholder="Search operational areas..."
-                        aria-label="Search operational areas"
+                        placeholder="Search {{ $isOperationalForecast ? 'operational' : 'research' }} areas..."
+                        aria-label="Search {{ $isOperationalForecast ? 'operational' : 'research' }} areas"
                     >
 
                     <select
@@ -532,7 +355,7 @@
                 </div>
 
                 <p class="predictive-scroll-hint">
-                    Scroll inside the table to view all operational area predictions.
+                    Scroll inside the table to view all {{ $isOperationalForecast ? 'operational area predictions' : 'research area classifications' }}.
                 </p>
 
                 <!-- Scrollable Table -->
@@ -542,7 +365,7 @@
                     id="predictiveTableScroll"
                     tabindex="0"
                     role="region"
-                    aria-label="Scrollable operational area risk predictions"
+                    aria-label="Scrollable {{ $isOperationalForecast ? 'operational area risk predictions' : 'research area risk classifications' }}"
                 >
 
                     <table
@@ -552,7 +375,7 @@
 
                         <thead>
                             <tr>
-                                <th>Operational Area</th>
+                                <th>{{ $isOperationalForecast ? 'Operational Area' : 'Research Area' }}</th>
                                 <th>Predicted Risk</th>
                                 <th>Confidence</th>
                                 <th>Historical Crimes</th>
@@ -633,7 +456,7 @@
                     id="predictiveEmptyResult"
                     hidden
                 >
-                    No operational areas match your search
+                    No {{ $isOperationalForecast ? 'operational areas' : 'research areas' }} match your search
                     or selected risk level.
                 </div>
 
@@ -653,7 +476,7 @@
                         {{ $totalBarangays }}
                     </strong>
 
-                    operational area predictions.
+                    {{ $isOperationalForecast ? 'operational area predictions' : 'research area classifications' }}.
 
                 </div>
 
@@ -662,7 +485,7 @@
                 <div class="predictive-placeholder">
 
                     <strong>
-                        Operational Area Predictions Unavailable
+                        {{ $isOperationalForecast ? 'Operational Area Predictions' : 'Research Area Classifications' }} Unavailable
                     </strong>
 
                     Verify the latest prediction CSV

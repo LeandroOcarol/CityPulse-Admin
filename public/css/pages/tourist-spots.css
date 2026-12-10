@@ -291,7 +291,39 @@
 .spots-table {
     width: 100%;
 
+    min-width: 1180px;
+
     border-collapse: collapse;
+
+    table-layout: fixed;
+}
+
+.spots-table col.spots-column-spot {
+    width: 21%;
+}
+
+.spots-table col.spots-column-category {
+    width: 11%;
+}
+
+.spots-table col.spots-column-status {
+    width: 8%;
+}
+
+.spots-table col.spots-column-coordinates {
+    width: 14%;
+}
+
+.spots-table col.spots-column-hours {
+    width: 19%;
+}
+
+.spots-table col.spots-column-added {
+    width: 9%;
+}
+
+.spots-table col.spots-column-actions {
+    width: 18%;
 }
 
 .spots-table thead th {
@@ -316,7 +348,7 @@
 }
 
 .spots-table tbody td {
-    padding: 14px;
+    padding: 13px 16px;
 
     border-bottom: 1px solid var(--border-gray);
 
@@ -327,6 +359,22 @@
     line-height: 1.4;
 
     vertical-align: middle;
+}
+
+.spots-table-cell {
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.spots-table-cell-category {
+    font-size: 13px !important;
+}
+
+.spots-table-cell-status,
+.spots-table-cell-coordinates,
+.spots-table-cell-added,
+.spots-table-cell-actions {
+    white-space: nowrap;
 }
 
 .spots-table tbody tr:last-child td {
@@ -352,15 +400,14 @@
 .spots-name-cell span {
     display: block;
 
-    max-width: 260px;
-
     margin-top: 3px;
 
     color: var(--secondary-text);
 
     font-size: 12px;
 
-    overflow-wrap: anywhere;
+    line-height: 1.35;
+    overflow-wrap: break-word;
 }
 
 
@@ -401,11 +448,60 @@
 
     font-size: 13px;
 
+    font-variant-numeric: tabular-nums;
+
     white-space: nowrap;
 }
 
 .spots-coordinates span + span {
     margin-top: 2px;
+}
+
+
+/* Hours */
+
+.spots-hours-cell {
+    display: flex;
+    flex-direction: column;
+
+    gap: 3px;
+}
+
+.spots-hours-status {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.spots-hours-status-open {
+    color: var(--dark-green);
+}
+
+.spots-hours-status-closed {
+    color: var(--danger-red);
+}
+
+.spots-hours-status-unknown,
+.spots-hours-status-legacy {
+    color: var(--secondary-text);
+}
+
+.spots-hours-schedule {
+    display: flex;
+    flex-direction: column;
+
+    color: var(--secondary-text);
+
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.spots-hours-schedule span {
+    white-space: normal;
+}
+
+.spots-hours-schedule-legacy {
+    overflow-wrap: break-word;
 }
 
 
@@ -415,7 +511,7 @@
     display: flex;
     align-items: center;
 
-    gap: 7px;
+    gap: 8px;
 }
 
 .spots-status-form {
@@ -497,7 +593,6 @@
 .spots-reactivate-button:hover {
     background: #DDF1E3;
 }
-
 
 /* Pagination */
 
@@ -592,7 +687,7 @@
     }
 
     .spots-table {
-        min-width: 1050px;
+        min-width: 1180px;
     }
 }
 

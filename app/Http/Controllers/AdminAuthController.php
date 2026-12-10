@@ -106,7 +106,8 @@ class AdminAuthController extends Controller
                     ]);
             }
 
-            if (!isset($profile->role) || strtolower($profile->role) !== 'admin') {
+            if (!isset($profile->role) || strtolower($profile->role) !== 'admin' ||
+                (Schema::hasColumn('profiles', 'is_active') && !(bool) ($profile->is_active ?? false))) {
                 return back()
                     ->withInput($request->only('email'))
                     ->withErrors([
@@ -151,6 +152,7 @@ class AdminAuthController extends Controller
                     'first_name' => $profile->first_name ?? '',
                     'last_name' => $profile->last_name ?? '',
                     'role' => $profile->role,
+                    'is_active' => true,
                 ],
                 'supabase_access_token' => $accessToken,
                 'supabase_token_expires_at' => (int) $tokenExpiresAt,
@@ -198,6 +200,7 @@ class AdminAuthController extends Controller
         $expiresAt = session('supabase_token_expires_at');
 
         return strtolower(trim((string) data_get($admin, 'role', ''))) === 'admin' &&
+            data_get($admin, 'is_active', true) !== false &&
             is_numeric($expiresAt) &&
             (int) $expiresAt > now()->timestamp;
     }

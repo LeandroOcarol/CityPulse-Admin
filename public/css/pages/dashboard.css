@@ -86,21 +86,21 @@
     display: grid;
 
     grid-template-columns:
-        repeat(6, minmax(0, 1fr));
+        repeat(7, minmax(0, 1fr));
 
-    gap: 10px;
+    gap: 12px;
 
     margin-bottom: 16px;
 }
 
 .dashboard-stat-card {
-    min-height: 88px;
+    min-height: 86px;
 
     display: flex;
     flex-direction: column;
     justify-content: center;
 
-    padding: 14px;
+    padding: 14px 13px;
 
     background: var(--white);
 
@@ -132,7 +132,6 @@
 
     line-height: 1;
 }
-
 
 /* Main Grid */
 
@@ -366,7 +365,7 @@
     display: grid;
 
     grid-template-columns:
-        repeat(4, minmax(0, 1fr));
+        repeat(5, minmax(0, 1fr));
 
     gap: 10px;
 

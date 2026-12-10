@@ -207,26 +207,12 @@ class GeofenceZoneController extends Controller
             });
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | IDENTIFY ZONES REFERENCED BY INCIDENTS
-        |--------------------------------------------------------------------------
-        */
-
         $linkedZoneIds = DB::table('incidents')
             ->whereNotNull('zone_id')
             ->distinct()
             ->pluck('zone_id')
-            ->map(function ($id) {
-                return (int) $id;
-            })
+            ->map(fn ($id) => (int) $id)
             ->all();
-
-        /*
-        |--------------------------------------------------------------------------
-        | GET ZONES AND DELETE ELIGIBILITY
-        |--------------------------------------------------------------------------
-        */
 
         $zones = $query
             ->select(
@@ -248,31 +234,25 @@ class GeofenceZoneController extends Controller
             ->orderBy('gz.zone_name')
             ->get()
             ->map(function ($zone) use ($linkedZoneIds) {
-                /*
-                | Admin-created zones may be deleted even when
-                | associated with a tourist spot.
-                |
-                | Original system-created zones remain protected.
-                | Incident-linked zones remain protected.
-                */
-
                 $isAdminCreated = $zone->created_by !== null;
-
                 $hasIncidentReferences = in_array(
                     (int) $zone->zone_id,
                     $linkedZoneIds,
                     true
                 );
+                $deleteReason = !$isAdminCreated
+                    ? 'Deletion unavailable for this original system-created zone.'
+                    : ($hasIncidentReferences
+                        ? 'Deletion unavailable because incident reports reference this zone.'
+                        : null);
 
                 return [
                     'zone_id' => $zone->zone_id,
-                    'can_delete' =>
-                        $isAdminCreated &&
-                        !$hasIncidentReferences,
+                    'can_delete' => $isAdminCreated && !$hasIncidentReferences,
+                    'delete_reason' => $deleteReason,
                     'zone_name' => $zone->zone_name,
                     'zone_type' => $zone->zone_type,
-                    'radius_meters' =>
-                        (float) ($zone->radius_meters ?? 0),
+                    'radius_meters' => (float) ($zone->radius_meters ?? 0),
                     'alert_message' => $zone->alert_message,
                     'tourist_spot_name' => $zone->tourist_spot_name,
                     'latitude' => $zone->latitude === null
@@ -548,10 +528,10 @@ class GeofenceZoneController extends Controller
     | DELETE ADMIN-CREATED GEOFENCE
     |--------------------------------------------------------------------------
     |
+    | Does not delete the tourist spot record.
+    |
     | Allows deletion of admin-created geofences even if
     | they are associated with a registered tourist spot.
-    |
-    | Does not delete the tourist spot record.
     |
     | Protects system-created zones and zones referenced
     | by incident reports.
@@ -575,12 +555,6 @@ class GeofenceZoneController extends Controller
         if (!$zone) {
             abort(404, 'Geofence zone not found.');
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | PROTECT ORIGINAL SYSTEM-CREATED ZONES
-        |--------------------------------------------------------------------------
-        */
 
         if ($zone->created_by === null) {
             return redirect()

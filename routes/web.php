@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\CcpoAuthController;
+use App\Http\Controllers\CcpoPortalController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\CrimeRecordController;
@@ -24,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/', function () {
-    return redirect()->route('admin.login');
+    return redirect()->route(config('citypulse.portal_mode') === 'ccpo' ? 'ccpo.login' : 'admin.login');
 });
 
 /*
@@ -33,6 +35,7 @@ Route::get('/', function () {
 |--------------------------------------------------------------------------
 */
 
+Route::middleware('portal.mode:admin')->group(function () {
 Route::get(
     '/admin/login',
     [AdminAuthController::class, 'showLogin']
@@ -42,6 +45,20 @@ Route::post(
     '/admin/login',
     [AdminAuthController::class, 'login']
 )->name('admin.login.submit');
+});
+
+Route::middleware('portal.mode:ccpo')->group(function () {
+    Route::get('/ccpo/login', [CcpoAuthController::class, 'showLogin'])->name('ccpo.login');
+    Route::post('/ccpo/login', [CcpoAuthController::class, 'login'])->name('ccpo.login.submit');
+});
+
+Route::middleware(['portal.mode:ccpo', 'ccpo'])->group(function () {
+    Route::post('/ccpo/logout', [CcpoAuthController::class, 'logout'])->name('ccpo.logout');
+    Route::get('/ccpo/dashboard', [CcpoPortalController::class, 'dashboard'])->name('ccpo.dashboard');
+    Route::get('/ccpo/submissions', [CcpoPortalController::class, 'submissions'])->name('ccpo.submissions.index');
+    Route::get('/ccpo/submissions/create', [CcpoPortalController::class, 'create'])->name('ccpo.submissions.create');
+    Route::post('/ccpo/submissions', [CcpoPortalController::class, 'store'])->name('ccpo.submissions.store');
+});
 
 Route::post(
     '/admin/logout',
@@ -109,12 +126,24 @@ Route::get('/admin/datasets', [DatasetManagementController::class, 'index'])
     ->name('admin.datasets.index');
 Route::get('/admin/datasets/create', [DatasetManagementController::class, 'create'])
     ->name('admin.datasets.create');
+Route::post('/admin/datasets/coverage/zero', [DatasetManagementController::class, 'confirmZeroReporting'])
+    ->name('admin.datasets.coverage.zero');
 Route::post('/admin/datasets', [DatasetManagementController::class, 'store'])
     ->name('admin.datasets.store');
 Route::get('/admin/datasets/{id}', [DatasetManagementController::class, 'show'])
     ->whereUuid('id')->name('admin.datasets.show');
 Route::delete('/admin/datasets/{id}', [DatasetManagementController::class, 'discard'])
     ->whereUuid('id')->name('admin.datasets.discard');
+Route::post('/admin/datasets/{id}/validate', [DatasetManagementController::class, 'validateSubmission'])
+    ->whereUuid('id')->name('admin.datasets.validate');
+Route::post('/admin/datasets/{id}/approve', [DatasetManagementController::class, 'approveSubmission'])
+    ->whereUuid('id')->name('admin.datasets.approve');
+Route::post('/admin/datasets/{id}/reject', [DatasetManagementController::class, 'rejectSubmission'])
+    ->whereUuid('id')->name('admin.datasets.reject');
+Route::post('/admin/datasets/{id}/process', [DatasetManagementController::class, 'processSubmission'])
+    ->whereUuid('id')->name('admin.datasets.process');
+Route::post('/admin/datasets/{id}/import', [DatasetManagementController::class, 'importSubmission'])
+    ->whereUuid('id')->name('admin.datasets.import');
 
 Route::get(
     '/admin/reports/export/pdf',
@@ -332,6 +361,10 @@ Route::get(
     '/admin/safety-heat-map',
     [SafetyHeatMapController::class, 'index']
 )->name('admin.safety-heat-map.index');
+Route::post('/admin/safety-heat-map/releases/generate', [SafetyHeatMapController::class, 'generateTemporalRelease'])->name('admin.safety-heat-map.release.generate');
+Route::post('/admin/safety-heat-map/releases/{releaseId}/review', [SafetyHeatMapController::class, 'reviewTemporalRelease'])->name('admin.safety-heat-map.release.review');
+Route::post('/admin/safety-heat-map/releases/{releaseId}/publish', [SafetyHeatMapController::class, 'publishTemporalRelease'])->name('admin.safety-heat-map.release.publish');
+Route::post('/admin/safety-heat-map/releases/{releaseId}/withdraw', [SafetyHeatMapController::class, 'withdrawTemporalRelease'])->name('admin.safety-heat-map.release.withdraw');
 
 /*
 |--------------------------------------------------------------------------
@@ -382,6 +415,13 @@ Route::get(
     '/admin/predictive-analytics',
     [PredictiveAnalyticsController::class, 'index']
 )->name('admin.predictive-analytics.index');
+Route::post(
+    '/admin/predictive-analytics/generate-monthly',
+    [PredictiveAnalyticsController::class, 'generateMonthlyForecast']
+)->name('admin.predictive-analytics.generate-monthly');
+Route::post('/admin/predictive-analytics/{key}/review', [PredictiveAnalyticsController::class, 'reviewForecast'])->name('admin.predictive-analytics.review');
+Route::post('/admin/predictive-analytics/{key}/publish', [PredictiveAnalyticsController::class, 'publishForecast'])->name('admin.predictive-analytics.publish');
+Route::post('/admin/predictive-analytics/{key}/withdraw', [PredictiveAnalyticsController::class, 'withdrawForecast'])->name('admin.predictive-analytics.withdraw');
 
 /*
 |--------------------------------------------------------------------------

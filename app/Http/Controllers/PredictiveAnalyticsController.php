@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\ForecastRegistry;
+use App\Services\ForecastPublicationService;
+use App\Services\MonthlyPredictiveAnalyticsService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class PredictiveAnalyticsController extends Controller
@@ -21,6 +24,9 @@ class PredictiveAnalyticsController extends Controller
         }
 
         $datasets = $this->forecastRegistry->all();
+        $predictiveService = app(MonthlyPredictiveAnalyticsService::class);
+        $predictiveReadiness = $predictiveService->readiness();
+        $operationalReadiness = $predictiveService->readiness('operational');
 
         if ($datasets === []) {
             return view('admin.predictive-analytics.index', [
@@ -45,6 +51,9 @@ class PredictiveAnalyticsController extends Controller
                 'operationalForecastAvailable' => false,
                 'operationalUnavailableReason' => 'No valid forecast datasets are registered.',
                 'selectedDatasetOperational' => false,
+                'predictiveReadiness' => $predictiveReadiness,
+                'forecastHistory' => [],
+                'operationalReadiness' => $operationalReadiness,
             ]);
         }
 
@@ -542,7 +551,49 @@ class PredictiveAnalyticsController extends Controller
                 ? null
                 : ($selectedOperational['reason'] ?? 'No approved operational forecast is available.'),
             'selectedDatasetOperational' => $selectedOperational['available'],
+            'predictiveReadiness' => $predictiveReadiness,
+            'forecastHistory' => collect($datasets)->filter(fn (array $item): bool => str_starts_with((string) ($item['key'] ?? ''), 'monthly_'))->sortByDesc('generation_timestamp')->take(20)->values()->all(),
+            'operationalReadiness' => $operationalReadiness,
         ]);
+    }
+
+    public function generateMonthlyForecast(Request $request, MonthlyPredictiveAnalyticsService $service)
+    {
+        if (!session()->has('admin_user') || strtolower((string) session('admin_user.role')) !== 'admin') {
+            return redirect()->route('admin.login');
+        }
+        try {
+            $mode = in_array($request->input('input_mode'), ['research', 'operational'], true) ? $request->input('input_mode') : 'research';
+            $result = $service->generate($mode);
+        } catch (\Throwable $exception) {
+            return back()->withErrors(['forecast' => $exception->getMessage()]);
+        }
+        return redirect()->route('admin.predictive-analytics.index', ['dataset' => 'monthly_'.$result['metadata']['target_month'].'_'.$result['run_id']])
+            ->with('status', 'Monthly research forecast generated for '.$result['metadata']['target_month'].'. It remains blocked from operational publication pending verified eligibility and Admin review.');
+    }
+
+    public function reviewForecast(Request $request, string $key, ForecastPublicationService $publication)
+    {
+        if (!session()->has('admin_user') || strtolower((string) session('admin_user.role')) !== 'admin') return redirect()->route('admin.login');
+        try { $publication->review($key, (string) $request->input('decision'), $request->input('notes')); }
+        catch (\Throwable $exception) { return back()->withErrors(['forecast' => $exception->getMessage()]); }
+        return back()->with('status', 'Forecast review decision recorded.');
+    }
+
+    public function publishForecast(string $key, ForecastPublicationService $publication)
+    {
+        if (!session()->has('admin_user') || strtolower((string) session('admin_user.role')) !== 'admin') return redirect()->route('admin.login');
+        try { $publication->publish($key); }
+        catch (\Throwable $exception) { return back()->withErrors(['forecast' => $exception->getMessage()]); }
+        return back()->with('status', 'Forecast published to the local release registry. Hosted Supabase delivery remains disabled until reviewed migration and release configuration are completed.');
+    }
+
+    public function withdrawForecast(Request $request, string $key, ForecastPublicationService $publication)
+    {
+        if (!session()->has('admin_user') || strtolower((string) session('admin_user.role')) !== 'admin') return redirect()->route('admin.login');
+        try { $publication->withdraw($key, (string) $request->input('reason')); }
+        catch (\Throwable $exception) { return back()->withErrors(['forecast' => $exception->getMessage()]); }
+        return back()->with('status', 'Forecast withdrawn from the local release registry.');
     }
 
     private function datasetDefinitions(string $directory): array
@@ -612,10 +663,9 @@ class PredictiveAnalyticsController extends Controller
 
     private function datasetFilesAvailable(array $dataset): bool
     {
+        $generatedResearch = ($dataset['dataset_type'] ?? '') === 'Generated research forecast';
         foreach ([
             'metadata_path',
-            'evaluation_path',
-            'confusion_path',
             'prediction_path',
         ] as $key) {
             if (!is_file($dataset[$key]) || !is_readable($dataset[$key])) {
@@ -623,15 +673,15 @@ class PredictiveAnalyticsController extends Controller
             }
         }
 
-        if ($dataset['evaluation_format'] === 'json') {
+        if (!$generatedResearch && $dataset['evaluation_format'] === 'json') {
             if ($this->readJson($dataset['evaluation_path']) === []) {
                 return false;
             }
-        } elseif ($this->readCsv($dataset['evaluation_path']) === []) {
+        } elseif (!$generatedResearch && $this->readCsv($dataset['evaluation_path']) === []) {
             return false;
         }
 
-        if ($this->readConfusionCsv($dataset['confusion_path']) === []) {
+        if (!$generatedResearch && $this->readConfusionCsv($dataset['confusion_path']) === []) {
             return false;
         }
 

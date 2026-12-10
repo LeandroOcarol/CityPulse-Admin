@@ -243,6 +243,17 @@ class IncidentReportController extends Controller
             $revisions = DB::table('incident_location_revisions')
                 ->where('incident_id', $id)
                 ->orderByDesc('review_version')
+                ->select([
+                    'incident_location_revisions.revision_id',
+                    'incident_location_revisions.action',
+                    'incident_location_revisions.reviewed_by',
+                    'incident_location_revisions.recorded_at',
+                    'incident_location_revisions.reason',
+                ])
+                ->selectRaw('CASE WHEN old_location IS NOT NULL THEN extensions.ST_Y(old_location::extensions.geometry) END AS old_latitude')
+                ->selectRaw('CASE WHEN old_location IS NOT NULL THEN extensions.ST_X(old_location::extensions.geometry) END AS old_longitude')
+                ->selectRaw('extensions.ST_Y(new_location::extensions.geometry) AS new_latitude')
+                ->selectRaw('extensions.ST_X(new_location::extensions.geometry) AS new_longitude')
                 ->get();
         }
 

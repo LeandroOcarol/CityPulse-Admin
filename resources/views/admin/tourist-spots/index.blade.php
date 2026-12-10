@@ -214,6 +214,16 @@
 
             <table class="spots-table">
 
+                <colgroup>
+                    <col class="spots-column-spot">
+                    <col class="spots-column-category">
+                    <col class="spots-column-status">
+                    <col class="spots-column-coordinates">
+                    <col class="spots-column-hours">
+                    <col class="spots-column-added">
+                    <col class="spots-column-actions">
+                </colgroup>
+
                 <thead>
 
                     <tr>
@@ -235,7 +245,7 @@
 
                         <tr class="{{ !$spot->is_active ? 'spots-row-inactive' : '' }}">
 
-                            <td>
+                            <td class="spots-table-cell spots-table-cell-spot">
 
                                 <div class="spots-name-cell">
 
@@ -256,12 +266,12 @@
                             </td>
 
 
-                            <td>
+                            <td class="spots-table-cell spots-table-cell-category">
                                 {{ $spot->category }}
                             </td>
 
 
-                            <td>
+                            <td class="spots-table-cell spots-table-cell-status">
 
                                 @if($spot->is_active)
 
@@ -280,7 +290,7 @@
                             </td>
 
 
-                            <td>
+                            <td class="spots-table-cell spots-table-cell-coordinates">
 
                                 @if(
                                     $spot->latitude !== null &&
@@ -290,10 +300,12 @@
                                     <div class="spots-coordinates">
 
                                         <span>
+                                            Lat:
                                             {{ number_format($spot->latitude, 5) }}
                                         </span>
 
                                         <span>
+                                            Lng:
                                             {{ number_format($spot->longitude, 5) }}
                                         </span>
 
@@ -308,15 +320,88 @@
                             </td>
 
 
-                            <td>
-                                @if(!empty($spot->schedule_status))
-                                    <strong>{{ $spot->schedule_status }}</strong><br>
-                                @endif
-                                {{ $spot->schedule_summary ?? $spot->opening_hours ?? '—' }}
+                            <td class="spots-table-cell spots-table-cell-hours">
+                                @php
+                                    $scheduleRows = $spot->schedule_rows ?? [];
+                                    $scheduleGroups = $scheduleRows
+                                        ? app(\App\Services\TouristSpotOperatingSchedule::class)->groups($scheduleRows)
+                                        : [];
+                                    $shortDays = [
+                                        1 => 'Mon',
+                                        2 => 'Tue',
+                                        3 => 'Wed',
+                                        4 => 'Thu',
+                                        5 => 'Fri',
+                                        6 => 'Sat',
+                                        7 => 'Sun',
+                                    ];
+                                    $formatScheduleDays = static function (array $days) use ($shortDays): string {
+                                        $labels = array_map(fn ($day) => $shortDays[$day] ?? '', $days);
+                                        if (count($labels) === 1) {
+                                            return $labels[0];
+                                        }
+
+                                        return $labels[0] . '–' . $labels[count($labels) - 1];
+                                    };
+                                    $formatScheduleTime = static function (?string $time): string {
+                                        return \Carbon\CarbonImmutable::createFromFormat(
+                                            'H:i',
+                                            substr((string) $time, 0, 5),
+                                            \App\Services\TouristSpotOperatingSchedule::TIMEZONE
+                                        )->format('g:i A');
+                                    };
+                                    $hasKnownSchedule = collect($scheduleGroups)
+                                        ->contains(fn (array $group) => $group['status'] !== 'unknown');
+                                    $hoursStatus = $spot->schedule_status
+                                        ?? ($scheduleGroups ? 'Hours Unknown' : null);
+                                    $hoursStatusClass = match ($hoursStatus) {
+                                        'Open Now' => 'spots-hours-status-open',
+                                        'Closed Now' => 'spots-hours-status-closed',
+                                        'Hours Unknown' => 'spots-hours-status-unknown',
+                                        default => 'spots-hours-status-legacy',
+                                    };
+                                @endphp
+
+                                <div class="spots-hours-cell">
+                                    @if($hoursStatus)
+                                        <strong class="spots-hours-status {{ $hoursStatusClass }}">
+                                            {{ $hoursStatus }}
+                                        </strong>
+                                    @endif
+
+                                    @if($scheduleGroups && $hasKnownSchedule)
+                                        <div class="spots-hours-schedule">
+                                            @foreach($scheduleGroups as $scheduleGroup)
+                                                @if($scheduleGroup['status'] === 'unknown' && !$hasKnownSchedule)
+                                                    @continue
+                                                @endif
+
+                                                <span>
+                                                    {{ $formatScheduleDays($scheduleGroup['days']) }}:
+                                                    @if($scheduleGroup['status'] === 'closed')
+                                                        Closed
+                                                    @elseif($scheduleGroup['status'] === 'unknown')
+                                                        Hours unknown
+                                                    @elseif($scheduleGroup['is_24_hours'])
+                                                        Open 24 hours
+                                                    @else
+                                                        {{ $formatScheduleTime($scheduleGroup['opens_at']) }}
+                                                        –
+                                                        {{ $formatScheduleTime($scheduleGroup['closes_at']) }}
+                                                    @endif
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @elseif(!$scheduleGroups && !empty($spot->opening_hours))
+                                        <span class="spots-hours-schedule spots-hours-schedule-legacy">
+                                            {{ $spot->opening_hours }}
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
 
 
-                            <td>
+                            <td class="spots-table-cell spots-table-cell-added">
 
                                 @if(!empty($spot->created_at))
 
@@ -335,7 +420,7 @@
                             </td>
 
 
-                            <td>
+                            <td class="spots-table-cell spots-table-cell-actions">
 
                                 <div class="spots-actions">
 

@@ -5,6 +5,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\IncidentTimestampFormatter;
 use Illuminate\Support\Str;
 
 class AdminNotificationController extends Controller
@@ -112,7 +113,9 @@ class AdminNotificationController extends Controller
                         'title' => $title,
                         'message' => $message,
                         'url' => $notification->target_url,
-                        'created_at' => $notification->created_at,
+                        'created_at' => IncidentTimestampFormatter::iso8601(
+                            $notification->created_at
+                        ),
                         'is_read' =>
                             $notification->read_at !== null,
                     ];
@@ -417,7 +420,9 @@ SQL;
                 'title' => $title,
                 'message' => $message,
                 'target_url' => $targetUrl,
-                'created_at' => $event->created_at,
+                'created_at' => IncidentTimestampFormatter::iso8601(
+                    $event->created_at
+                ),
                 'read_at' => null,
             ];
         }

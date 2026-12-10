@@ -1,0 +1,14 @@
+-- BEHAVIORAL TEST PLAN. Do not run against hosted Supabase without approved,
+-- disposable identities and an explicit rollback plan.
+-- Structural SQL cannot prove auth.uid() behavior. Execute these cases through
+-- PostgREST/Storage with real short-lived Auth access tokens:
+--   1. anonymous: submission SELECT/INSERT and bucket SELECT/INSERT => denied
+--   2. active tourist: submission SELECT/INSERT and bucket INSERT => denied
+--   3. inactive CCPO: same operations => denied after token/profile deactivation
+--   4. active CCPO A: insert own CSV/XLSX => allowed; read own row/object => allowed
+--   5. active CCPO A: read/overwrite/delete CCPO B object or row => denied
+--   6. active CCPO A: insert status/review/import/processing fields => rejected
+--   7. active admin: approved review path can read metadata and original object
+--   8. direct database runtime credential: no CCPO credential exists; no
+--      request.jwt.claim.sub impersonation test is accepted as authorization.
+-- Verify HTTP status and response bodies without logging tokens or personal data.

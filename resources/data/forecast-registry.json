@@ -26,10 +26,13 @@
             "artifact_sha256": "fccd80f4178cb0e951f926e74d44f2e20b6e9a7074cfea23297e15364166eb18",
             "next_input_feature_period": null,
             "next_prediction_period": null,
-            "next_forecast_readiness": "The six-month experimental pipeline requires a separate readiness check."
+            "next_forecast_readiness": "Requires the next verified contiguous month and one-month monthly generation run."
         },
         "december_2026": {
-            "label": "December 2026 experimental forecast",
+            "label": "December 2026 experimental forecast (archived)",
+            "archived": true,
+            "archive_status": "DISCONTINUED_EXPERIMENTAL_RESEARCH",
+            "archive_reason": "Retired six-month horizon; preserve artifacts and evaluation history privately, but exclude from active administration and delivery.",
             "metadata_path": "experimental-december-2026/six_month_evaluation.json",
             "evaluation_path": "experimental-december-2026/six_month_evaluation.json",
             "confusion_path": "experimental-december-2026/six_month_confusion_matrix.csv",

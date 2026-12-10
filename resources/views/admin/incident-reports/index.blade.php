@@ -286,9 +286,9 @@
                                 @if(!empty($incident->created_at))
 
                                     {{
-                                        \Carbon\Carbon::parse(
+                                        \App\Services\IncidentTimestampFormatter::date(
                                             $incident->created_at
-                                        )->format('M d, Y')
+                                        )
                                     }}
 
                                 @else

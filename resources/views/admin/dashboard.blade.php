@@ -81,8 +81,6 @@
             <div class="dashboard-stat-value">
                 {{ $dashboardError ? '—' : number_format($totalTourists) }}
             </div>
-            @if(!$dashboardError)<small>Active: {{ number_format($activeTourists) }} · Inactive: {{ number_format($inactiveTourists) }}</small>@endif
-
         </div>
 
 
@@ -108,8 +106,6 @@
             <div class="dashboard-stat-value">
                 {{ $dashboardError ? '—' : number_format($totalIncidents) }}
             </div>
-            @if(!$dashboardError)<small>Pending: {{ number_format($pendingIncidents) }} · Approved: {{ number_format($approvedIncidents) }} · Rejected: {{ number_format($rejectedIncidents) }}</small>@endif
-
         </div>
 
 
@@ -135,8 +131,6 @@
             <div class="dashboard-stat-value">
                 {{ $dashboardError ? '—' : number_format($totalSafetyAlerts) }}
             </div>
-            @if(!$dashboardError)<small>Active: {{ number_format($activeSafetyAlerts) }} · Scheduled: {{ number_format($scheduledSafetyAlerts) }} · Expired: {{ number_format($expiredSafetyAlerts) }} · Inactive: {{ number_format($inactiveSafetyAlerts) }}</small>@endif
-
         </div>
 
 

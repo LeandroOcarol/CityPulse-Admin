@@ -98,9 +98,9 @@
                                 'message' => $notification->message,
                                 'url' => $notification->target_url,
                                 'created_at' =>
-                                    \Illuminate\Support\Carbon::parse(
+                                    \App\Services\IncidentTimestampFormatter::iso8601(
                                         $notification->created_at
-                                    )->toIso8601String(),
+                                    ),
                                 'is_read' =>
                                     $notification->read_at !== null,
                             ];

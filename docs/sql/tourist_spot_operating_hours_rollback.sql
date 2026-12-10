@@ -1,0 +1,10 @@
+BEGIN;
+DROP POLICY IF EXISTS tourist_spot_hours_authenticated_select ON public.tourist_spot_operating_hours;
+DROP POLICY IF EXISTS tourist_spot_hours_runtime_select ON public.tourist_spot_operating_hours;
+DROP POLICY IF EXISTS tourist_spot_hours_runtime_insert ON public.tourist_spot_operating_hours;
+DROP POLICY IF EXISTS tourist_spot_hours_runtime_update ON public.tourist_spot_operating_hours;
+DROP POLICY IF EXISTS tourist_spot_hours_runtime_delete ON public.tourist_spot_operating_hours;
+REVOKE SELECT, INSERT, UPDATE, DELETE ON public.tourist_spot_operating_hours FROM citypulse_laravel_runtime;
+REVOKE SELECT ON public.tourist_spot_operating_hours FROM authenticated;
+DROP TABLE IF EXISTS public.tourist_spot_operating_hours;
+COMMIT;

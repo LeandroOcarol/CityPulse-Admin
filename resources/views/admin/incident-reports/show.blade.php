@@ -12,51 +12,48 @@
 
 @section('content')
     @php
-        $incidentType = $incident->incident_name
-            ?? $incident->other_type
-            ?? 'Other';
-
-        $reporterName = trim(
-            ($incident->first_name ?? '') . ' ' .
-            ($incident->last_name ?? '')
-        );
-
-        if ($reporterName === '') {
-            $reporterName = $incident->email ?? 'Unknown';
-        }
-
+        $incidentType = $incident->incident_name ?? $incident->other_type ?? 'Other';
+        $reporterName = trim(($incident->first_name ?? '') . ' ' . ($incident->last_name ?? ''));
+        $reporterName = $reporterName !== '' ? $reporterName : ($incident->email ?? 'Unknown');
         $statusClass = strtolower($incident->status ?? 'pending');
-
-        $incidentImageUrl = route(
-            'admin.incident-reports.image',
-            $incident->incident_id
-        );
+        $reportedLatitude = $incident->latitude;
+        $reportedLongitude = $incident->longitude;
+        $proposedLatitude = $incident->proposed_latitude ?? null;
+        $proposedLongitude = $incident->proposed_longitude ?? null;
+        $verifiedLatitude = $incident->verified_latitude ?? null;
+        $verifiedLongitude = $incident->verified_longitude ?? null;
+        $approvalLatitude = $verifiedLatitude ?? $proposedLatitude ?? $reportedLatitude;
+        $approvalLongitude = $verifiedLongitude ?? $proposedLongitude ?? $reportedLongitude;
+        $hasVerifiedLocation = $verifiedLatitude !== null && $verifiedLongitude !== null;
+        $occurredDisplay = \App\Services\IncidentTimestampFormatter::dateTime($incident->occurred_at ?? null);
+        $occurredParts = $occurredDisplay ? explode(' ', $occurredDisplay) : [];
+        $occurredDate = count($occurredParts) >= 3 ? implode(' ', array_slice($occurredParts, 0, 3)) : null;
+        $occurredTime = count($occurredParts) >= 5 ? implode(' ', array_slice($occurredParts, 3)) : null;
+        $correctionAvailable = ($incidentV2Enabled ?? false)
+            && in_array($incident->status, ['Pending', 'Approved'], true)
+            && $incident->zone_id === null;
     @endphp
 
     <div class="incident-show-header">
         <div>
-            <a
-                href="{{ route('admin.incident-reports.index') }}"
-                class="incident-show-back"
-            >
-                Back to Incident Reports
-            </a>
-
+            <a href="{{ route('admin.incident-reports.index') }}" class="incident-show-back">Back to Incident Reports</a>
             <h1>Incident Report</h1>
         </div>
-
         @if(!$incidentV2Enabled)
             <form method="POST" action="{{ route('admin.incident-reports.destroy', $incident->incident_id) }}" class="incident-show-delete-form" onsubmit="return confirm('Are you sure you want to permanently delete this incident report?');">
-                @csrf
-                @method('DELETE')
+                @csrf @method('DELETE')
                 <button type="submit" class="incident-show-delete">Delete Report</button>
             </form>
         @endif
     </div>
 
     @if(session('success'))
-        <div class="incident-show-success">
-            {{ session('success') }}
+        <div class="incident-show-success">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="incident-show-errors" role="alert">
+            <strong>Please review the workflow information.</strong>
+            <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
 
@@ -64,328 +61,174 @@
         <div class="incident-show-overview-main">
             <div>
                 <h2>{{ $incident->title }}</h2>
-
                 <div class="incident-show-meta">
-                    <span class="incident-show-status incident-show-status-{{ $statusClass }}">
-                        {{ $incident->status }}
-                    </span>
-
-                    <span class="incident-show-category">
-                        {{ $incidentType }}
-                    </span>
+                    <span class="incident-show-status incident-show-status-{{ $statusClass }}">{{ $incident->status }}</span>
+                    <span class="incident-show-category">{{ $incidentType }}</span>
                 </div>
             </div>
-
-            <div class="incident-show-id">
-                <span>Incident ID</span>
-                <strong>#{{ $incident->incident_id }}</strong>
-            </div>
+            <div class="incident-show-id"><span>Incident ID</span><strong>#{{ $incident->incident_id }}</strong></div>
         </div>
+    </section>
+
+    <div class="incident-show-information-grid">
+        <section class="incident-show-card">
+            <div class="incident-show-card-header"><h2>Report Information</h2></div>
+            <div class="incident-show-card-body incident-show-detail-grid">
+                <div><span class="incident-show-label">Incident Type</span><span class="incident-show-value">{{ $incidentType }}</span></div>
+                <div><span class="incident-show-label">Date Occurred</span><span class="incident-show-value">{{ $occurredDate ?? 'Not provided' }}</span></div>
+                <div><span class="incident-show-label">Time Occurred</span><span class="incident-show-value">{{ $occurredTime ?? 'Not provided' }}</span></div>
+                <div><span class="incident-show-label">Date Submitted</span><span class="incident-show-value">{{ \App\Services\IncidentTimestampFormatter::dateTime($incident->created_at) ?? '—' }}</span></div>
+            </div>
+        </section>
+        <section class="incident-show-card">
+            <div class="incident-show-card-header"><h2>Reporter Information</h2></div>
+            <div class="incident-show-card-body incident-show-detail-grid">
+                <div><span class="incident-show-label">Full Name</span><span class="incident-show-value">{{ $reporterName }}</span></div>
+                <div><span class="incident-show-label">Email Address</span><span class="incident-show-value">{{ $incident->email ?? '—' }}</span></div>
+                <div><span class="incident-show-label">Contact Number</span><span class="incident-show-value">{{ $incident->phone_number ?? '—' }}</span></div>
+            </div>
+        </section>
+    </div>
+
+    <div class="incident-show-content-grid">
+        <section class="incident-show-card incident-description-card">
+            <div class="incident-show-card-header"><h2>Description</h2></div>
+            <div class="incident-show-text"><p>{{ $incident->description ?? '—' }}</p></div>
+        </section>
+        <section class="incident-show-card incident-image-card">
+            <div class="incident-show-card-header"><h2>Incident Image</h2></div>
+            @if(!empty($incident->image_url))
+                <div class="incident-image-container">
+                    <a href="{{ route('admin.incident-reports.image', $incident->incident_id) }}" target="_blank" rel="noopener noreferrer" class="incident-image-link" title="Open full-size incident image">
+                        <img src="{{ route('admin.incident-reports.image', $incident->incident_id) }}" alt="Incident report image" class="incident-image" loading="lazy" onerror="this.hidden=true; this.closest('.incident-image-container').querySelector('.incident-image-error').hidden=false;">
+                    </a>
+                    <p class="incident-image-error" hidden>Incident image unavailable.</p>
+                    <p class="incident-image-hint">Click the image to view it at full size.</p>
+                </div>
+            @else
+                <div class="incident-show-text"><p>No image was attached to this incident report.</p></div>
+            @endif
+        </section>
+    </div>
+
+    <section class="incident-show-card incident-location-card">
+        <div class="incident-show-card-header incident-location-header">
+            <div><h2>Incident Location</h2><p class="incident-location-status {{ $hasVerifiedLocation ? 'is-verified' : '' }}">{{ $hasVerifiedLocation ? 'Location verified by an administrator.' : 'Location has not been verified.' }}</p></div>
+            @if($correctionAvailable)<button type="button" class="incident-correction-toggle" aria-expanded="false" aria-controls="incident-correction-panel">Correct Location</button>@endif
+        </div>
+        @if($incidentV2Enabled)<div id="incident-location-map" class="incident-location-map" aria-label="Incident location map"></div>@endif
+        <div class="incident-location-details">
+            <div><span class="incident-show-label">Latitude</span><span class="incident-show-value">{{ $reportedLatitude !== null ? number_format($reportedLatitude, 6) : '—' }}</span></div>
+            <div><span class="incident-show-label">Longitude</span><span class="incident-show-value">{{ $reportedLongitude !== null ? number_format($reportedLongitude, 6) : '—' }}</span></div>
+            <div><span class="incident-show-label">Associated Zone</span><span class="incident-show-value">{{ $incident->zone_name ?? 'Unassigned' }}</span></div>
+            <div><span class="incident-show-label">Zone Type</span><span class="incident-show-value">{{ $incident->zone_type ?? '—' }}</span></div>
+        </div>
+        @if($incidentV2Enabled)
+            <div class="incident-location-legend" aria-label="Location marker legend">
+                <span><i class="incident-marker-dot reported"></i>Reported</span>
+                @if($proposedLatitude !== null && $proposedLongitude !== null)<span><i class="incident-marker-dot proposed"></i>Proposed</span>@endif
+                @if($hasVerifiedLocation)<span><i class="incident-marker-dot verified"></i>Verified</span>@endif
+            </div>
+        @endif
+        @if($correctionAvailable)
+            <div id="incident-correction-panel" class="incident-correction-panel" hidden>
+                <form method="POST" action="{{ route('admin.incident-reports.location', $incident->incident_id) }}" class="incident-correction-form">
+                    @csrf @method('PATCH')
+                    <input type="hidden" name="expected_version" value="{{ $incident->review_version }}">
+                    <div class="incident-correction-fields">
+                        <label>Latitude<input name="latitude" type="number" step="any" min="-90" max="90" value="{{ old('latitude', $proposedLatitude ?? $reportedLatitude) }}" required></label>
+                        <label>Longitude<input name="longitude" type="number" step="any" min="-180" max="180" value="{{ old('longitude', $proposedLongitude ?? $reportedLongitude) }}" required></label>
+                    </div>
+                    <label>Reason for correction<textarea name="reason" maxlength="1000" required>{{ old('reason') }}</textarea></label>
+                    <label class="incident-checkbox-label"><input type="checkbox" name="confirmed_location" value="1" required> I have verified the corrected point on the map.</label>
+                    <div class="incident-correction-actions"><button type="button" class="incident-correction-cancel">Cancel</button><button type="submit" class="incident-correction-save">Save Correction</button></div>
+                </form>
+            </div>
+        @endif
     </section>
 
     @if($incident->status === 'Pending')
         <section class="incident-review-card">
             <div class="incident-review-content">
-                <div>
-                    <h2>Review Report</h2>
-                    <p>Approve or reject this submitted incident report.</p>
-                </div>
-
-                @if($incidentV2Enabled)
-                    <form method="POST" action="{{ route('admin.incident-reports.status', $incident->incident_id) }}" class="incident-review-form">
-                        @csrf
-                        @method('PATCH')
-                        <input type="hidden" name="expected_version" value="{{ $incident->review_version }}">
-                        <label>Confirmed latitude <input name="latitude" type="number" step="any" value="{{ old('latitude', $incident->proposed_latitude ?? $incident->latitude) }}" required></label>
-                        <label>Confirmed longitude <input name="longitude" type="number" step="any" value="{{ old('longitude', $incident->proposed_longitude ?? $incident->longitude) }}" required></label>
-                        <label>Reason (required if the point changes) <textarea name="reason" maxlength="1000">{{ old('reason') }}</textarea></label>
-                        <label><input type="checkbox" name="confirmed_location" value="1" required> I verified this point on the map.</label>
-                        <button type="submit" name="status" value="Approved" class="incident-approve-button">Approve</button>
-                        <button type="submit" name="status" value="Rejected" class="incident-reject-button">Reject</button>
-                    </form>
-                @else
+                <div><h2>Review Report</h2><p>Review the incident information and its reported location before making a decision.</p></div>
                 <div class="incident-review-actions">
-                    <form
-                        method="POST"
-                        action="{{ route('admin.incident-reports.status', $incident->incident_id) }}"
-                    >
-                        @csrf
-                        @method('PATCH')
-
-                        <input type="hidden" name="status" value="Approved">
-
-                        <button
-                            type="submit"
-                            class="incident-approve-button"
-                            onclick="return confirm('Approve this incident report?');"
-                        >
-                            Approve
-                        </button>
-                    </form>
-
-                    <form
-                        method="POST"
-                        action="{{ route('admin.incident-reports.status', $incident->incident_id) }}"
-                    >
-                        @csrf
-                        @method('PATCH')
-
-                        <input type="hidden" name="status" value="Rejected">
-
-                        <button
-                            type="submit"
-                            class="incident-reject-button"
-                            onclick="return confirm('Reject this incident report?');"
-                        >
-                            Reject
-                        </button>
-                    </form>
+                    @if($incidentV2Enabled)
+                        <form method="POST" action="{{ route('admin.incident-reports.status', $incident->incident_id) }}" class="incident-review-form" data-review-form>
+                            @csrf @method('PATCH')
+                            <input type="hidden" name="expected_version" value="{{ $incident->review_version }}"><input type="hidden" name="latitude" value="{{ $approvalLatitude }}"><input type="hidden" name="longitude" value="{{ $approvalLongitude }}"><input type="hidden" name="reason" value=""><input type="hidden" name="status" value="Approved"><input type="hidden" name="confirmed_location" value="1">
+                            <button type="button" class="incident-reject-button" data-dialog-open="reject">Reject</button><button type="button" class="incident-approve-button" data-dialog-open="approve">Approve</button>
+                        </form>
+                        <form method="POST" action="{{ route('admin.incident-reports.status', $incident->incident_id) }}" class="incident-hidden-review-form" data-reject-form>@csrf @method('PATCH')<input type="hidden" name="expected_version" value="{{ $incident->review_version }}"><input type="hidden" name="status" value="Rejected"><input type="hidden" name="confirmed_location" value="1"></form>
+                    @else
+                        <form method="POST" action="{{ route('admin.incident-reports.status', $incident->incident_id) }}" data-legacy-review-form>@csrf @method('PATCH')<input type="hidden" name="status" value="Rejected"><button type="submit" class="incident-reject-button" data-confirm-message="Reject this incident report?">Reject</button></form>
+                        <form method="POST" action="{{ route('admin.incident-reports.status', $incident->incident_id) }}" data-legacy-review-form>@csrf @method('PATCH')<input type="hidden" name="status" value="Approved"><button type="submit" class="incident-approve-button" data-confirm-message="Approve this incident report?">Approve</button></form>
+                    @endif
                 </div>
-                @endif
             </div>
         </section>
+    @else
+        <div class="incident-reviewed-message">This incident report has already been reviewed and cannot be approved or rejected again.</div>
     @endif
 
-    <div class="incident-show-grid">
-        <div class="incident-show-column">
-
-            <section class="incident-show-card">
-                <div class="incident-show-card-header">
-                    <h2>Report Information</h2>
+    @if($incidentV2Enabled)
+        <details class="incident-history-card">
+            <summary><span>Review &amp; Location History</span><span class="incident-history-chevron" aria-hidden="true">⌄</span></summary>
+            <div class="incident-history-body">
+                <div class="incident-history-summary">
+                    <div><span class="incident-show-label">Reviewed By</span><span class="incident-show-value">{{ $incident->reviewed_by ?? 'Not reviewed' }}</span></div>
+                    <div><span class="incident-show-label">Reviewed Date</span><span class="incident-show-value">{{ \App\Services\IncidentTimestampFormatter::dateTime($incident->reviewed_at) ?? 'Not reviewed' }}</span></div>
+                    <div><span class="incident-show-label">Original Reported Location</span><span class="incident-show-value">{{ $reportedLatitude !== null && $reportedLongitude !== null ? number_format($reportedLatitude, 6).', '.number_format($reportedLongitude, 6) : 'Not available' }}</span></div>
+                    @if($proposedLatitude !== null && $proposedLongitude !== null)<div><span class="incident-show-label">Proposed Location</span><span class="incident-show-value">{{ number_format($proposedLatitude, 6).', '.number_format($proposedLongitude, 6) }}</span></div>@endif
                 </div>
-
-                <div class="incident-show-card-body">
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Incident Type</span>
-                        <span class="incident-show-value">{{ $incidentType }}</span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Category</span>
-                        <span class="incident-show-value">
-                            {{ $incident->report_category ?? '—' }}
-                        </span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Status</span>
-                        <span class="incident-show-value">
-                            {{ $incident->status }}
-                        </span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Submitted</span>
-                        <span class="incident-show-value">
-                            @if(!empty($incident->created_at))
-                                {{ \Carbon\Carbon::parse($incident->created_at)->format('F d, Y h:i A') }}
-                            @else
-                                —
-                            @endif
-                        </span>
-                    </div>
-
-                    @if($incidentV2Enabled)
-                        <div class="incident-show-row"><span class="incident-show-label">Occurred</span><span class="incident-show-value">{{ $incident->occurred_at ? \Carbon\Carbon::parse($incident->occurred_at)->format('F d, Y h:i A') : 'Not provided' }}</span></div>
-                        <div class="incident-show-row"><span class="incident-show-label">Review version</span><span class="incident-show-value">{{ $incident->review_version }}</span></div>
-                    @endif
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Reviewed</span>
-                        <span class="incident-show-value">
-                            @if(!empty($incident->reviewed_at))
-                                {{ \Carbon\Carbon::parse($incident->reviewed_at)->format('F d, Y h:i A') }}
-                            @else
-                                Not reviewed
-                            @endif
-                        </span>
-                    </div>
+                <div class="incident-history-revisions">
+                    @forelse($revisions as $revision)
+                        <article class="incident-history-entry">
+                            <div><strong>{{ $revision->action }}</strong><span>{{ \App\Services\IncidentTimestampFormatter::dateTime($revision->recorded_at) ?? 'Unknown time' }}</span></div>
+                            <p>Previous: {{ $revision->old_latitude ?? 'Not available' }}{{ isset($revision->old_latitude, $revision->old_longitude) ? ', '.$revision->old_longitude : '' }}</p>
+                            <p>Corrected: {{ $revision->new_latitude ?? 'Not available' }}{{ isset($revision->new_latitude, $revision->new_longitude) ? ', '.$revision->new_longitude : '' }}</p>
+                            <p>Administrator: {{ $revision->reviewed_by ?? 'Not available' }}</p><p>Reason: {{ $revision->reason ?: 'Not provided' }}</p>
+                        </article>
+                    @empty
+                        <p class="incident-history-empty">No location revisions yet.</p>
+                    @endforelse
                 </div>
-            </section>
+            </div>
+        </details>
+    @endif
 
-            <section class="incident-show-card">
-                <div class="incident-show-card-header">
-                    <h2>Reporter</h2>
-                </div>
+    @if($incidentV2Enabled)
+        <div class="incident-confirmation-modal" data-dialog="approve" hidden role="dialog" aria-modal="true" aria-labelledby="approve-dialog-title"><div class="incident-confirmation-content"><h2 id="approve-dialog-title">Approve Incident Report?</h2><p>By confirming, you acknowledge that you have reviewed the incident report and verified its location on the map.</p><div><button type="button" class="incident-dialog-cancel">Cancel</button><button type="button" class="incident-dialog-confirm incident-dialog-confirm-green">Confirm Approval</button></div></div></div>
+        <div class="incident-confirmation-modal" data-dialog="reject" hidden role="dialog" aria-modal="true" aria-labelledby="reject-dialog-title"><div class="incident-confirmation-content"><h2 id="reject-dialog-title">Reject Incident Report?</h2><p>Are you sure you want to reject this incident report?</p><label class="incident-checkbox-label"><input type="checkbox" data-rejection-ack> I confirm this rejection decision; this does not verify the incident location.</label><div><button type="button" class="incident-dialog-cancel">Cancel</button><button type="button" class="incident-dialog-confirm incident-dialog-confirm-red" disabled>Confirm Rejection</button></div></div></div>
+    @endif
 
-                <div class="incident-show-card-body">
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Name</span>
-                        <span class="incident-show-value">
-                            {{ $reporterName }}
-                        </span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Email</span>
-                        <span class="incident-show-value">
-                            {{ $incident->email ?? '—' }}
-                        </span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Phone</span>
-                        <span class="incident-show-value">
-                            {{ $incident->phone_number ?? '—' }}
-                        </span>
-                    </div>
-                </div>
-            </section>
-
-            <section class="incident-show-card">
-                <div class="incident-show-card-header">
-                    <h2>Location</h2>
-                </div>
-
-                @if($incidentV2Enabled)
-                    <div id="incident-location-map" style="height:280px;margin:1rem 0" aria-label="Select incident location on map"></div>
-                    <p>Select a point on the map. The coordinates will be copied into the review or correction form.</p>
-                @endif
-
-                <div class="incident-show-card-body">
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Zone</span>
-                        <span class="incident-show-value">
-                            {{ $incident->zone_name ?? 'Unassigned' }}
-                        </span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Zone Type</span>
-                        <span class="incident-show-value">
-                            {{ $incident->zone_type ?? '—' }}
-                        </span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Latitude</span>
-                        <span class="incident-show-value">
-                            @if($incident->latitude !== null)
-                                {{ number_format($incident->latitude, 6) }}
-                            @else
-                                —
-                            @endif
-                        </span>
-                    </div>
-
-                    <div class="incident-show-row">
-                        <span class="incident-show-label">Longitude</span>
-                        <span class="incident-show-value">
-                            @if($incident->longitude !== null)
-                                {{ number_format($incident->longitude, 6) }}
-                            @else
-                                —
-                            @endif
-                        </span>
-                    </div>
-
-                    @if($incidentV2Enabled)
-                        <div class="incident-show-row"><span class="incident-show-label">Original reported</span><span class="incident-show-value">{{ $incident->latitude !== null && $incident->longitude !== null ? number_format($incident->latitude, 6).', '.number_format($incident->longitude, 6) : 'Missing — select and confirm a point' }}</span></div>
-                        <div class="incident-show-row"><span class="incident-show-label">Proposed</span><span class="incident-show-value">{{ $incident->proposed_latitude !== null && $incident->proposed_longitude !== null ? number_format($incident->proposed_latitude, 6).', '.number_format($incident->proposed_longitude, 6) : 'None' }}</span></div>
-                        <div class="incident-show-row"><span class="incident-show-label">Verified</span><span class="incident-show-value">{{ $incident->verified_latitude !== null && $incident->verified_longitude !== null ? number_format($incident->verified_latitude, 6).', '.number_format($incident->verified_longitude, 6) : 'Not verified' }}</span></div>
-                    @endif
-                </div>
-            </section>
-
-            @if($incidentV2Enabled)
-                @if(in_array($incident->status, ['Pending', 'Approved'], true) && $incident->zone_id === null)
-                    <section class="incident-show-card">
-                        <div class="incident-show-card-header"><h2>Correct incident location</h2></div>
-                        <div class="incident-show-card-body">
-                            <form method="POST" action="{{ route('admin.incident-reports.location', $incident->incident_id) }}">
-                                @csrf
-                                @method('PATCH')
-                                <input type="hidden" name="expected_version" value="{{ $incident->review_version }}">
-                                <label>Latitude <input name="latitude" type="number" step="any" min="-90" max="90" required></label>
-                                <label>Longitude <input name="longitude" type="number" step="any" min="-180" max="180" required></label>
-                                <label>Mandatory correction reason <textarea name="reason" maxlength="1000" required></textarea></label>
-                                <label><input type="checkbox" name="confirmed_location" value="1" required> I selected and verified this point on the map.</label>
-                                <button type="submit">Save correction</button>
-                            </form>
-                        </div>
-                    </section>
-                @endif
-                <section class="incident-show-card">
-                    <div class="incident-show-card-header"><h2>Location revision history</h2></div>
-                    <div class="incident-show-card-body">
-                        @forelse($revisions as $revision)
-                            <div class="incident-show-row"><span class="incident-show-label">v{{ $revision->review_version }} · {{ $revision->action }}</span><span class="incident-show-value">{{ $revision->reason }}<br>{{ $revision->recorded_at ?? '' }}</span></div>
-                        @empty
-                            <p>No location revisions yet.</p>
-                        @endforelse
-                    </div>
-                </section>
-            @endif
-
-        </div>
-
-        <div class="incident-show-column">
-
-            <section class="incident-show-card incident-description-card">
-                <div class="incident-show-card-header">
-                    <h2>Description</h2>
-                </div>
-
-                <div class="incident-show-text">
-                    <p>{{ $incident->description ?? '—' }}</p>
-                </div>
-            </section>
-
-            <section class="incident-show-card incident-image-card">
-                <div class="incident-show-card-header">
-                    <h2>Incident Image</h2>
-                </div>
-
-                @if(!empty($incident->image_url))
-                    <div class="incident-image-container">
-                        <a
-                            href="{{ route('admin.incident-reports.image', $incident->incident_id) }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="incident-image-link"
-                            title="Open full-size incident image"
-                        >
-                            <img
-                                src="{{ route('admin.incident-reports.image', $incident->incident_id) }}"
-                                alt="Incident report image"
-                                class="incident-image"
-                                loading="lazy"
-                                onerror="this.hidden=true; this.closest('.incident-image-container').querySelector('.incident-image-error').hidden=false;"
-                            >
-                        </a>
-
-                        <p class="incident-image-error" hidden>
-                            Incident image unavailable.
-                        </p>
-
-                        <p class="incident-image-hint">
-                            Click the image to view it at full size.
-                        </p>
-                    </div>
-                @else
-                    <div class="incident-show-text">
-                        <p>No image was attached to this incident report.</p>
-                    </div>
-                @endif
-            </section>
-
-        </div>
-    </div>
     @if($incidentV2Enabled)
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
             document.addEventListener('DOMContentLoaded', function () {
-                const initial = [{{ $incident->latitude ?? 10.3157 }}, {{ $incident->longitude ?? 123.8854 }}];
-                const map = L.map('incident-location-map').setView(initial, 13);
+                const mapElement = document.getElementById('incident-location-map');
+                if (!mapElement || typeof L === 'undefined') return;
+                const points = { reported: @json($reportedLatitude !== null && $reportedLongitude !== null ? [$reportedLatitude, $reportedLongitude] : null), proposed: @json($proposedLatitude !== null && $proposedLongitude !== null ? [$proposedLatitude, $proposedLongitude] : null), verified: @json($hasVerifiedLocation ? [$verifiedLatitude, $verifiedLongitude] : null) };
+                const initial = points.verified || points.proposed || points.reported || [10.3157, 123.8854];
+                const map = L.map(mapElement).setView(initial, 13);
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
-                let marker = L.marker(initial, { draggable: true }).addTo(map);
-                const setPoint = function (latlng) {
-                    marker.setLatLng(latlng);
-                    document.querySelectorAll('input[name="latitude"]').forEach(el => el.value = latlng.lat.toFixed(6));
-                    document.querySelectorAll('input[name="longitude"]').forEach(el => el.value = latlng.lng.toFixed(6));
-                };
+                const colors = { reported: '#2563eb', proposed: '#f59e0b', verified: '#198b46' };
+                Object.entries(points).forEach(([kind, point]) => { if (point) L.circleMarker(point, { radius: 8, color: colors[kind], fillColor: colors[kind], fillOpacity: .85 }).addTo(map).bindPopup(kind.charAt(0).toUpperCase() + kind.slice(1) + ' location'); });
+                const correctionPanel = document.getElementById('incident-correction-panel'); const toggle = document.querySelector('.incident-correction-toggle'); const cancel = document.querySelector('.incident-correction-cancel');
+                const setPoint = point => { if (correctionPanel) { correctionPanel.querySelector('input[name="latitude"]').value = point.lat.toFixed(6); correctionPanel.querySelector('input[name="longitude"]').value = point.lng.toFixed(6); } };
                 map.on('click', e => setPoint(e.latlng));
-                marker.on('dragend', e => setPoint(e.target.getLatLng()));
+                if (toggle && correctionPanel) toggle.addEventListener('click', () => { const open = correctionPanel.hidden; correctionPanel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); if (open) map.invalidateSize(); });
+                if (cancel && correctionPanel) cancel.addEventListener('click', () => { correctionPanel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); });
+                const correctionHasErrors = @json($errors->has('latitude') || $errors->has('longitude') || $errors->has('reason'));
+                if (correctionHasErrors && toggle && correctionPanel) { correctionPanel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); map.invalidateSize(); }
+                const closeDialogs = () => document.querySelectorAll('.incident-confirmation-modal').forEach(dialog => dialog.hidden = true);
+                const openDialog = name => { const dialog = document.querySelector('[data-dialog="' + name + '"]'); if (dialog) dialog.hidden = false; };
+                document.querySelectorAll('[data-dialog-open]').forEach(button => button.addEventListener('click', () => openDialog(button.dataset.dialogOpen)));
+                document.querySelectorAll('.incident-dialog-cancel').forEach(button => button.addEventListener('click', closeDialogs));
+                const approveForm = document.querySelector('[data-review-form]'); const rejectForm = document.querySelector('[data-reject-form]'); const approveDialog = document.querySelector('[data-dialog="approve"]'); const rejectDialog = document.querySelector('[data-dialog="reject"]');
+                approveDialog?.querySelector('.incident-dialog-confirm')?.addEventListener('click', () => { closeDialogs(); approveForm.querySelectorAll('button').forEach(button => button.disabled = true); approveForm.submit(); });
+                const rejectionAck = rejectDialog?.querySelector('[data-rejection-ack]'); rejectionAck?.addEventListener('change', () => rejectDialog.querySelector('.incident-dialog-confirm').disabled = !rejectionAck.checked);
+                rejectDialog?.querySelector('.incident-dialog-confirm')?.addEventListener('click', () => { closeDialogs(); rejectForm.querySelectorAll('button').forEach(button => button.disabled = true); rejectForm.submit(); });
+                document.querySelectorAll('[data-legacy-review-form]').forEach(form => form.addEventListener('submit', event => { const button = event.submitter; if (button?.dataset.confirmMessage && !confirm(button.dataset.confirmMessage)) event.preventDefault(); else if (button) button.disabled = true; }));
             });
         </script>
     @endif

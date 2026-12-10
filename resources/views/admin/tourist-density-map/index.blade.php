@@ -29,6 +29,13 @@
     </a>
 </div>
 
+@if ($demoMode)
+<div class="density-demo-banner" role="status">
+    <strong>Demonstration Mode — Simulated Data</strong>
+    <span>Tourist locations shown are simulated for demonstration purposes and do not represent actual tourist activity.</span>
+</div>
+@endif
+
 
 <div class="density-privacy-notice">
     <strong>Privacy-Conscious Tourist Monitoring</strong>
@@ -73,7 +80,7 @@
                 <h2>Tourist Activity Distribution</h2>
 
                 <span class="density-muted">
-                    Aggregated consenting-tourist density with tourist destinations
+                    {{ $demoMode ? 'Aggregated simulated tourist density with tourist destinations' : 'Aggregated consenting-tourist density with tourist destinations' }}
                     and geofence zones
                 </span>
             </div>
@@ -89,18 +96,8 @@
 
             <div class="density-legend">
                 <span class="density-legend-item">
-                    <i class="density-dot density-dot-low"></i>
-                    Lower
-                </span>
-
-                <span class="density-legend-item">
-                    <i class="density-dot density-dot-medium"></i>
-                    Moderate
-                </span>
-
-                <span class="density-legend-item">
-                    <i class="density-dot density-dot-high"></i>
-                    Higher
+                    <i class="density-dot density-dot-density"></i>
+                    Circle size represents the number of tourists in an aggregated area.
                 </span>
 
                 <span class="density-legend-item">
@@ -115,7 +112,8 @@
             </div>
 
             <span class="density-muted">
-                Density colors show activity, not crime risk
+                Circle centers are aggregate grid centers; boundaries are not occupied areas.
+                Density indicates tourist activity, not crime risk.
             </span>
 
         </div>
@@ -216,7 +214,7 @@
 
             <div class="density-info-row">
                 <span>Data Source</span>
-                <strong>Tourist Location Updates</strong>
+                <strong>{{ $demoMode ? 'Simulated Tourist Locations' : 'Tourist Location Updates' }}</strong>
             </div>
 
             <div class="density-info-row">
@@ -254,8 +252,11 @@
 const densityAreas = @json($densityAreas);
 const touristSpots = @json($touristSpots);
 const geofenceZones = @json($geofenceZones);
+const densityDemoMode = @json($demoMode);
 
 const minimumGroupSize = @json($minimumGroupSize);
+const DENSITY_MIN_RADIUS_METERS = 200;
+const DENSITY_MAX_RADIUS_METERS = 1000;
 
 function popupRow(text) {
     const element = document.createElement('span');
@@ -291,13 +292,26 @@ function zoneColors(type) {
     return colors[type] || '#2563EB';
 }
 
-function densityColor(count, maximum) {
-    const ratio = maximum > 0 ? count / maximum : 0;
+function densityRadiusMeters(count) {
+    const safeCount = Number.isFinite(count) && count > 0
+        ? count
+        : 0;
 
-    if (ratio >= 0.75) return '#DC5144';
-    if (ratio >= 0.40) return '#F1B23C';
+    return Math.min(
+        DENSITY_MAX_RADIUS_METERS,
+        Math.max(
+            DENSITY_MIN_RADIUS_METERS,
+            100 * Math.sqrt(safeCount)
+        )
+    );
+}
 
-    return '#48AA6D';
+function densityLabel(count) {
+    const element = document.createElement('div');
+    element.className = 'density-count-label';
+    element.textContent = count.toLocaleString();
+    element.setAttribute('aria-label', count.toLocaleString() + ' tourists');
+    return element;
 }
 
 function touristSpotMarker() {
@@ -316,7 +330,7 @@ window.initTouristDensityMap = async function () {
     if (!element) return;
 
     try {
-        const { Map, InfoWindow, Circle, Rectangle } =
+        const { Map, InfoWindow, Circle } =
             await google.maps.importLibrary('maps');
 
         const { AdvancedMarkerElement } =
@@ -340,20 +354,23 @@ window.initTouristDensityMap = async function () {
 
         const infoWindow = new InfoWindow();
 
+        window.cityPulseDensityOverlays =
+            window.cityPulseDensityOverlays || [];
+
+        window.cityPulseDensityOverlays.forEach(function (overlay) {
+            if (overlay && typeof overlay.setMap === 'function') {
+                overlay.setMap(null);
+            }
+        });
+        window.cityPulseDensityOverlays = [];
+
         const densityBounds = new google.maps.LatLngBounds();
 
         let densityCellCount = 0;
 
-        const maximum = Math.max(
-            0,
-            ...densityAreas.map(
-                area => Number(area.tourist_count) || 0
-            )
-        );
-
         /*
         |---------------------------------------------------------
-        | DENSITY GRID
+        | DENSITY CIRCLES
         |---------------------------------------------------------
         */
 
@@ -376,36 +393,40 @@ window.initTouristDensityMap = async function () {
                 lng: longitude
             };
 
-            const halfSize = 0.01;
-
-            const areaBounds = {
-                north: latitude + halfSize,
-                south: latitude - halfSize,
-                east: longitude + halfSize,
-                west: longitude - halfSize
-            };
-
-            const color = densityColor(count, maximum);
-
-            const rectangle = new Rectangle({
+            const radiusMeters = densityRadiusMeters(count);
+            const densityCircle = new Circle({
                 map: map,
-                bounds: areaBounds,
-                strokeColor: color,
-                strokeOpacity: 0.7,
-                strokeWeight: 1,
-                fillColor: color,
-                fillOpacity: 0.35,
+                center: position,
+                radius: radiusMeters,
+                strokeColor: '#1B8E3E',
+                strokeOpacity: 0.75,
+                strokeWeight: 2,
+                fillColor: '#48AA6D',
+                fillOpacity: 0.28,
                 clickable: true,
                 zIndex: 2
             });
 
-            rectangle.addListener('click', function (event) {
+            const densityCountLabel = new AdvancedMarkerElement({
+                map: map,
+                position: position,
+                content: densityLabel(count),
+                gmpClickable: true,
+                zIndex: 4
+            });
+
+            const showDensityInfo = function (event) {
                 infoWindow.setContent(
                     popupContainer(
                         'Activity Area ' + (index + 1),
                         [
                             'Recent tourists: ' +
                                 count.toLocaleString(),
+                            'Activity window: ' +
+                                @json($activityWindowMinutes) + ' minutes',
+                            densityDemoMode
+                                ? 'Demonstration Mode — Simulated Data'
+                                : null,
                             'Aggregated geographic area',
                             'No individual locations shown'
                         ]
@@ -420,17 +441,19 @@ window.initTouristDensityMap = async function () {
                     map: map,
                     shouldFocus: false
                 });
-            });
+            };
 
-            densityBounds.extend({
-                lat: areaBounds.north,
-                lng: areaBounds.east
-            });
+            densityCircle.addListener('click', showDensityInfo);
+            densityCountLabel.addEventListener('gmp-click', showDensityInfo);
+            window.cityPulseDensityOverlays.push(
+                densityCircle,
+                densityCountLabel
+            );
 
-            densityBounds.extend({
-                lat: areaBounds.south,
-                lng: areaBounds.west
-            });
+            const circleBounds = densityCircle.getBounds();
+            if (circleBounds) {
+                densityBounds.union(circleBounds);
+            }
 
             densityCellCount++;
         });

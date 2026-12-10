@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Services\TouristSpotOperatingSchedule;
+use App\Services\TouristDensityAggregator;
+use App\Services\TouristDensityDemoDataset;
 
 class TouristDensityMapController extends Controller
 {
@@ -29,11 +31,11 @@ class TouristDensityMapController extends Controller
     |
     */
 
-    private const GRID_SIZE = 0.02;
+    private const GRID_SIZE = TouristDensityAggregator::GRID_SIZE;
 
-    private const ACTIVITY_WINDOW_MINUTES = 15;
+    private const ACTIVITY_WINDOW_MINUTES = TouristDensityAggregator::ACTIVITY_WINDOW_MINUTES;
 
-    private const MINIMUM_GROUP_SIZE = 5;
+    private const MINIMUM_GROUP_SIZE = TouristDensityAggregator::MINIMUM_GROUP_SIZE;
 
     public function index()
     {
@@ -71,6 +73,15 @@ class TouristDensityMapController extends Controller
         // runtime role whose RLS policy enforces location consent.
         $runtime = null;
         $densityError = false;
+        $demoMode = (bool) config('tourist_density.demo_mode', false);
+        $demoNow = Carbon::now('UTC');
+
+        $densityAreas = $demoMode
+            ? app(TouristDensityAggregator::class)->aggregate(
+                app(TouristDensityDemoDataset::class)->rows($demoNow),
+                $demoNow
+            )
+            : [];
 
         /*
         |--------------------------------------------------------------------------
@@ -117,7 +128,8 @@ class TouristDensityMapController extends Controller
         try {
             $runtime = DB::connection('pgsql_runtime');
 
-            $densityAreas = $runtime->table('user_locations as ul')
+            if (! $demoMode) {
+                $densityAreas = $runtime->table('user_locations as ul')
             ->join(
                 'profiles as p',
                 'p.id',
@@ -173,7 +185,8 @@ class TouristDensityMapController extends Controller
 
             })
             ->values()
-            ->all();
+                ->all();
+            }
 
         /*
         |--------------------------------------------------------------------------
@@ -268,10 +281,12 @@ class TouristDensityMapController extends Controller
 
             // An unavailable database is not an empty density result. Keep
             // the page renderable without exposing SQL details or raw data.
-            $densityAreas = [];
+            if (! $demoMode) {
+                $densityAreas = [];
+            }
             $touristSpots = collect();
             $geofenceZones = collect();
-            $densityError = true;
+            $densityError = ! $demoMode;
         }
 
         /*
@@ -331,6 +346,8 @@ class TouristDensityMapController extends Controller
                 'geofenceZones' => $geofenceZones,
 
                 'densityError' => $densityError,
+
+                'demoMode' => $demoMode,
             ]
         );
     }

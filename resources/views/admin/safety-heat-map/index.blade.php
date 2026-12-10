@@ -26,34 +26,42 @@
     </button>
 </div>
 
+<form method="GET" action="{{ route('admin.safety-heat-map.index') }}" class="safety-map-period-selector">
+    <label for="historical-period"><strong>Reporting Period</strong></label>
+    <select id="historical-period" name="period" onchange="this.form.submit()">
+        @foreach ($timeframeOptions as $value => $label)
+            <option value="{{ $value }}" @selected($period === $value)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <span class="safety-muted">Resolved coverage: {{ $historicalPeriod }}</span>
+</form>
+
 <div class="safety-map-notice">
     <strong>Historical crime concentration</strong>
 
     This visualization shows recorded historical concentrations only. It is
-    not predicted risk and does not guarantee safety. The shared mobile
-    dataset covers {{ $historicalPeriod }}.
+    not predicted risk and does not guarantee safety. Selected coverage:
+    {{ $historicalPeriod }}. Source mode: {{ $timeframeMetadata['source_mode'] ?? 'unavailable' }}.
+    @if (!empty($dataError)) <strong>{{ $dataError }}</strong> @endif
+    @if (empty($summary['available']) && !empty($summary['reason'])) <strong>{{ $summary['reason'] }}</strong> @endif
 </div>
 
 <section class="safety-map-summary">
     <div class="safety-map-summary-card">
-        <span>Heatmap Cells</span>
-        <strong>{{ number_format($totalCells) }}</strong>
+        <span>Recorded Crimes</span>
+        <strong>{{ !empty($summary['available']) ? number_format((int) $summary['recorded_crimes']) : 'Unavailable' }}</strong>
     </div>
 
     <div class="safety-map-summary-card">
-        <span>Total Incident Weight</span>
-        <strong>{{ number_format($totalIncidentWeight) }}</strong>
+        <span>Affected Areas</span>
+        <strong>{{ !empty($summary['available']) ? number_format((int) $summary['affected_areas']) : 'Unavailable' }}</strong>
     </div>
 
     <div class="safety-map-summary-card">
-        <span>Maximum Cell Weight</span>
-        <strong>{{ number_format($maximumIncidentCount) }}</strong>
+        <span>Monthly Average</span>
+        <strong>{{ !empty($summary['available']) ? number_format((float) $summary['monthly_average'], 1) : 'Unavailable' }}</strong>
     </div>
 
-    <div class="safety-map-summary-card">
-        <span>Coverage</span>
-        <strong>{{ $coverageLabel }}</strong>
-    </div>
 </section>
 
 <div class="safety-map-layout">
@@ -109,7 +117,7 @@
             <div class="safety-side-information">
                 <div class="safety-info-row">
                     <span>Data Source</span>
-                    <strong>public.crime_heatmap_mobile</strong>
+                    <strong>{{ $period === 'all' ? 'public.crime_heatmap_mobile' : 'Date-preserving historical records' }}</strong>
                 </div>
 
                 <div class="safety-info-row">
@@ -117,15 +125,24 @@
                     <strong>{{ $historicalPeriod }}</strong>
                 </div>
 
+                @if ($period === 'all')
+                    <div class="safety-info-row">
+                        <span>Legacy Map Coverage</span>
+                        <strong>{{ $mapPeriod }}</strong>
+                    </div>
+                @endif
+
                 <div class="safety-info-row">
                     <span>Coverage</span>
                     <strong>{{ $coverageLabel }}</strong>
                 </div>
 
-                <div class="safety-info-row">
-                    <span>Normalization</span>
-                    <strong>Stable maximum: 200</strong>
-                </div>
+                @if ($dataStatus !== 'unavailable')
+                    <div class="safety-info-row">
+                        <span>Normalization</span>
+                        <strong>Stable maximum: 200</strong>
+                    </div>
+                @endif
 
                 <div class="safety-info-row">
                     <span>Classification</span>

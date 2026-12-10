@@ -10,10 +10,17 @@ class EnsureAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
+        $authorizer = app(\App\Services\PortalSessionAuthorizer::class);
+        if (config('citypulse.portal_mode') !== 'admin') {
+            abort(404);
+        }
+
         $admin = $request->session()->get('admin_user');
         $role = strtolower(trim((string) data_get($admin, 'role', '')));
+        $expiresAt = $request->session()->get('supabase_token_expires_at');
 
-        if ($role !== 'admin') {
+        if (!$authorizer->isAuthorized($request, 'admin')) {
+            $authorizer->invalidate($request);
             if ($request->expectsJson()) {
                 return response()->json([
                     'message' => 'Administrator access required.',
@@ -24,12 +31,12 @@ class EnsureAdmin
                 return redirect()->route('admin.login');
             }
 
-            abort(403, 'Administrator access required.');
-        }
+            if ($role !== 'admin' || data_get($admin, 'is_active', true) === false) {
+                abort(403, 'Administrator access required.');
+            }
 
-        $expiresAt = $request->session()->get(
-            'supabase_token_expires_at'
-        );
+            return redirect()->route('admin.login');
+        }
 
         if (!is_numeric($expiresAt) || (int) $expiresAt <= now()->timestamp) {
             $request->session()->forget([

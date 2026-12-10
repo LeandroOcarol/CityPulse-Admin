@@ -366,7 +366,9 @@
 
         return Number.isNaN(date.getTime())
             ? ''
-            : date.toLocaleString();
+            : date.toLocaleString(undefined, {
+                timeZone: 'Asia/Manila',
+            });
     }
 
     list.querySelectorAll(
