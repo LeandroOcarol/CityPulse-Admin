@@ -151,6 +151,11 @@ Route::get(
 )->name('admin.reports.export.pdf');
 
 Route::get(
+    '/admin/reports/print',
+    [ReportController::class, 'print']
+)->name('admin.reports.print');
+
+Route::get(
     '/admin/reports/export/excel',
     [ReportController::class, 'exportExcel']
 )->name('admin.reports.export.excel');
@@ -261,33 +266,13 @@ Route::get(
 
 Route::get(
     '/admin/crime-records',
-    [CrimeRecordController::class, 'index']
+    function (\Illuminate\Http\Request $request) {
+        return redirect()->route('admin.datasets.index', array_merge(
+            ['tab' => 'crime'],
+            $request->query()
+        ));
+    }
 )->name('admin.crime-records.index');
-
-Route::get(
-    '/admin/crime-records/create',
-    [CrimeRecordController::class, 'create']
-)->name('admin.crime-records.create');
-
-Route::post(
-    '/admin/crime-records',
-    [CrimeRecordController::class, 'store']
-)->name('admin.crime-records.store');
-
-Route::get(
-    '/admin/crime-records/{id}/edit',
-    [CrimeRecordController::class, 'edit']
-)->name('admin.crime-records.edit');
-
-Route::put(
-    '/admin/crime-records/{id}',
-    [CrimeRecordController::class, 'update']
-)->name('admin.crime-records.update');
-
-Route::delete(
-    '/admin/crime-records/{id}',
-    [CrimeRecordController::class, 'destroy']
-)->name('admin.crime-records.destroy');
 
 Route::get(
     '/admin/crime-records/{id}',
@@ -392,6 +377,12 @@ Route::get(
     [GeofenceZoneController::class, 'edit']
 )->whereNumber('id')
   ->name('admin.geofence-zones.edit');
+
+Route::get(
+    '/admin/geofence-zones/{id}',
+    [GeofenceZoneController::class, 'show']
+)->whereNumber('id')
+  ->name('admin.geofence-zones.show');
 
 Route::put(
     '/admin/geofence-zones/{id}',

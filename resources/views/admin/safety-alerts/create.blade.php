@@ -36,6 +36,7 @@
         method="POST"
         action="{{ route('admin.safety-alerts.store') }}"
         class="alert-form"
+        data-safety-alert-form
     >
 
         @csrf
@@ -135,6 +136,7 @@
                             type="text"
                             name="title"
                             value="{{ old('title') }}"
+                            placeholder="Enter alert title"
                             required
                         >
 
@@ -155,6 +157,7 @@
                             id="message"
                             name="message"
                             rows="5"
+                            placeholder="Enter the safety advisory for tourists"
                             required
                         >{{ old('message') }}</textarea>
 
@@ -206,7 +209,7 @@
                     <div class="alert-field">
 
                         <label for="ends_at">
-                            Ends At
+                            Ends At (Optional)
                         </label>
 
                         <input
@@ -221,8 +224,9 @@
                         @enderror
 
                         <span class="alert-helper">
-                            Leave blank if the alert has no scheduled end.
+                            Leave the end date blank if the alert has no scheduled end.
                         </span>
+                        <span class="alert-helper">All times are in Philippine Standard Time (UTC+8).</span>
 
                     </div>
 
@@ -245,8 +249,9 @@
             <button
                 type="submit"
                 class="alert-save-button"
+                data-safety-alert-submit
             >
-                Add Safety Alert
+                Create Alert
             </button>
 
         </div>
@@ -254,3 +259,7 @@
     </form>
 
 @endsection
+
+@push('scripts')
+    @include('admin.safety-alerts.partials.form-script')
+@endpush

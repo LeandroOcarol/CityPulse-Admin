@@ -98,7 +98,15 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertDontSee('Operational forecast unavailable');
         $response->assertDontSee('Historical research output; not an approved current forecast.');
         $response->assertSee('Historical evaluation metrics do not establish future forecast accuracy.');
-        $response->assertSee('Selected forecast month');
+        $response->assertSee('Forecast Period');
+        $response->assertSee('Area Risk Classifications');
+        $response->assertSee('1–10');
+        $response->assertSee('Area Risk Classifications');
+        $response->assertSee('Risk Distribution');
+        $response->assertSee('Operational Validation');
+        $response->assertDontSee('Geographic Risk Distribution');
+        $response->assertDontSee('Historical Research Output Loaded');
+        $response->assertDontSee('Displayed forecast classifications');
         $response->assertDontSee('Monthly Prediction Status');
         $response->assertViewHas('predictedBarangays', 80);
         $response->assertViewHas('riskDistribution', [
@@ -121,6 +129,14 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         self::assertLessThan(strpos($html, 'Monthly Forecast'), strpos($html, 'Total Classified Areas'));
         self::assertStringContainsString('Forecast Releases', file_get_contents(resource_path('views/admin/predictive-analytics/index.blade.php')));
         self::assertStringContainsString('Model Performance', $html);
+        self::assertStringContainsString('Forecast Generation', $html);
+        self::assertStringContainsString('Generate Forecast', $html);
+        self::assertStringNotContainsString('Generate Research Forecast', $html);
+        self::assertStringNotContainsString('Research generation is available', $html);
+        self::assertStringContainsString('Eligible Historical Cutoff', $html);
+        self::assertStringContainsString('Next Forecast Period', $html);
+        self::assertStringContainsString('name="input_mode" value="operational"', $html);
+        self::assertStringContainsString('class="predictive-dataset-button" type="submit"', $html);
     }
 
     public function test_retired_december_experimental_dataset_falls_back_to_active_monthly_inventory(): void
@@ -186,6 +202,23 @@ class PredictiveAnalyticsDatasetTest extends TestCase
         $response->assertViewHas('datasetKey', 'july');
         $response->assertViewHas('predictionMonth', '2026-07');
         $response->assertViewHas('datasetError', 'Unknown forecast selection. Showing the first available forecast dataset.');
+    }
+
+    public function test_search_and_risk_filter_are_applied_before_server_pagination(): void
+    {
+        $response = $this->withSession([
+            'admin_user' => ['role' => 'admin'],
+            'supabase_token_expires_at' => now()->addHour()->timestamp,
+        ])->get(route('admin.predictive-analytics.index', [
+            'dataset' => 'july',
+            'search' => 'Barangay 1',
+            'risk' => 'High',
+        ]));
+
+        $response->assertOk();
+        $response->assertViewHas('directoryPage', 1);
+        $response->assertViewHas('directoryFilteredTotal');
+        $response->assertDontSee('Search {{');
     }
 
     public function test_corrupt_or_missing_prediction_rows_are_rejected(): void

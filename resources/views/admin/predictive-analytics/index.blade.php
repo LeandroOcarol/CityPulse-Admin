@@ -40,11 +40,48 @@
         : null;
 
     $formattedMonth = $displayMonth
-        ? \Carbon\Carbon::createFromFormat(
-            '!Y-m',
-            $displayMonth
-        )->format('F Y')
+        ? date_create_from_format('!Y-m', $displayMonth)->format('F Y')
         : 'Unavailable';
+
+    $formattedCutoff = !empty($historicalDataCutoff)
+        ? date_create($historicalDataCutoff)->format('M j, Y')
+        : 'Unavailable';
+
+    $formattedFeatureMonth = !empty($inputFeaturePeriod)
+        ? date_create_from_format('!Y-m', $inputFeaturePeriod)->format('M Y')
+        : 'Unavailable';
+
+    $operationalCutoff = $operationalReadiness['historical_cutoff'] ?? null;
+    $operationalTarget = null;
+    if (is_string($operationalCutoff) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $operationalCutoff) === 1) {
+        $operationalTargetDate = date_create($operationalCutoff);
+        if ($operationalTargetDate !== false) {
+            $operationalTarget = $operationalTargetDate->modify('first day of next month')->format('Y-m');
+        }
+    }
+
+    $formattedOperationalCutoff = $operationalCutoff && $operationalTarget !== null
+        ? date_create($operationalCutoff)->format('M j, Y')
+        : 'Unavailable';
+    $formattedOperationalTarget = $operationalTarget
+        ? date_create_from_format('!Y-m', $operationalTarget)->format('F Y')
+        : 'Unavailable';
+    $operationalGenerationReady = (bool) ($operationalReadiness['ready'] ?? false)
+        && empty($operationalReadiness['requirements']);
+    $operationalGenerationRequirements = collect($operationalReadiness['requirements'] ?? [])
+        ->map(static function (string $requirement): string {
+            return str_contains(strtolower($requirement), 'eligible historical cutoff')
+                ? 'Verified historical reporting coverage is required to generate a forecast.'
+                : $requirement;
+        })
+        ->unique()
+        ->values()
+        ->all();
+    $operationalGenerationMessage = $operationalGenerationReady
+        ? 'Ready for generation.'
+        : (empty($operationalGenerationRequirements)
+            ? 'Operational generation is unavailable.'
+            : implode(' ', $operationalGenerationRequirements));
 @endphp
 
 <!-- Page Header -->
@@ -53,73 +90,63 @@
 
     <div>
         <h1>Predictive Analytics</h1>
-        <p class="page-subtitle">Review registered historical and experimental forecast outputs without publishing them for operational use.</p>
-
     </div>
-
-    @if($isOperationalForecast)
-        <span class="predictive-status">Approved Operational Forecast</span>
-    @elseif($hasPredictions)
-        @if($isExperimentalDataset ?? false)
-            <span class="predictive-status warning">
-                Experimental Forecast Loaded
-            </span>
-        @else
-            <span class="predictive-status warning">
-                Historical Research Output Loaded
-            </span>
-        @endif
-    @else
-        <span class="predictive-status warning">
-            Prediction Data Unavailable
-        </span>
-    @endif
-
 </div>
 
 @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
 @if ($errors->has('forecast'))<div class="alert alert-danger">{{ $errors->first('forecast') }}</div>@endif
 
 <!-- Risk Summary -->
+<div class="predictive-page-stack">
 <section class="predictive-summary" aria-label="Risk summary">
-    <div class="predictive-summary-card"><span>Total Classified Areas</span><strong>{{ $hasPredictions ? number_format($totalBarangays) : 'N/A' }}</strong><small>Displayed forecast classifications</small></div>
-    <div class="predictive-summary-card high"><span>High Risk Areas</span><strong>{{ $hasPredictions ? number_format($highRisk) : 'N/A' }}</strong><small>Predicted elevated risk</small></div>
-    <div class="predictive-summary-card medium"><span>Medium Risk Areas</span><strong>{{ $hasPredictions ? number_format($mediumRisk) : 'N/A' }}</strong><small>Predicted moderate risk</small></div>
-    <div class="predictive-summary-card low"><span>Low Risk Areas</span><strong>{{ $hasPredictions ? number_format($lowRisk) : 'N/A' }}</strong><small>Predicted lower risk</small></div>
+    <div class="predictive-summary-card"><span>Total Classified Areas</span><strong>{{ $hasPredictions ? number_format($totalBarangays) : 'N/A' }}</strong></div>
+    <div class="predictive-summary-card high"><span>High Risk Areas</span><strong>{{ $hasPredictions ? number_format($highRisk) : 'N/A' }}</strong></div>
+    <div class="predictive-summary-card medium"><span>Medium Risk Areas</span><strong>{{ $hasPredictions ? number_format($mediumRisk) : 'N/A' }}</strong></div>
+    <div class="predictive-summary-card low"><span>Low Risk Areas</span><strong>{{ $hasPredictions ? number_format($lowRisk) : 'N/A' }}</strong></div>
 </section>
 
 <section class="predictive-card">
-    <div class="predictive-card-header"><div><h2>Monthly Forecast</h2><span>Selected forecast metadata and generation readiness</span></div></div>
+    <div class="predictive-card-header"><h2>Monthly Forecast</h2></div>
     <div class="predictive-card-body">
-        <form class="predictive-dataset-form" method="GET" action="{{ route('admin.predictive-analytics.index') }}"><label for="forecastDataset">Forecast dataset<select id="forecastDataset" name="dataset">@foreach ($datasets as $key => $forecastDataset)<option value="{{ $key }}" @selected(($datasetKey ?? '') === $key)>{{ $forecastDataset['label'] }} · {{ $forecastDataset['dataset_type'] }}</option>@endforeach</select></label><button class="predictive-dataset-button" type="submit">Display Dataset</button></form>
-        <div class="predictive-info-grid predictive-status-grid">
-            <div class="predictive-info-row"><span>Selected forecast month</span><strong>{{ $formattedMonth }}</strong></div>
-            <div class="predictive-info-row"><span>Historical input cutoff</span><strong>{{ $predictiveReadiness['historical_cutoff'] ?? 'Unavailable' }}</strong></div>
-            <div class="predictive-info-row"><span>Input feature month</span><strong>{{ $inputFeaturePeriod ?? 'Unavailable' }}</strong></div>
-            <div class="predictive-info-row"><span>Forecast horizon</span><strong>{{ $forecastHorizon ?? 'Unavailable' }}</strong></div>
-            <div class="predictive-info-row"><span>Dataset type</span><strong>{{ $datasetType ?? 'Unavailable' }}</strong></div>
-            <div class="predictive-info-row"><span>Operational readiness</span><strong>{{ ($predictiveReadiness['operational_eligible'] ?? false) ? 'Eligible' : 'Research-only / blocked' }}</strong></div>
-        </div>
-        @if (!empty($predictiveReadiness['requirements']))
-            <p class="dataset-research-notice">Generation requirements: {{ implode(' ', $predictiveReadiness['requirements']) }}</p>
-        @else
-            <p class="dataset-research-notice">Generation uses the trusted local Random Forest pipeline. Results are not automatically published.</p>
-            <form method="POST" action="{{ route('admin.predictive-analytics.generate-monthly') }}">
-                @csrf
-                <input type="hidden" name="input_mode" value="research">
-                <button class="btn btn-primary" type="submit">Generate Research Forecast</button>
+        <div class="predictive-forecast-selection">
+            <form class="predictive-dataset-form" method="GET" action="{{ route('admin.predictive-analytics.index') }}">
+                <label for="forecastDataset">Forecast Period
+                    <select id="forecastDataset" name="dataset">
+                        @foreach ($datasets as $key => $forecastDataset)
+                            @php
+                                $optionLabel = trim((string) ($forecastDataset['label'] ?? 'Forecast'));
+                                $optionType = trim((string) ($forecastDataset['dataset_type'] ?? ''));
+                                $hasTypeInLabel = $optionType !== '' && stripos($optionLabel, $optionType) !== false;
+                            @endphp
+                            <option value="{{ $key }}" @selected(($datasetKey ?? '') === $key)>{{ $optionLabel }}{{ $optionType !== '' && ! $hasTypeInLabel ? ' - '.$optionType : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <button class="predictive-dataset-button" type="submit">Display Forecast</button>
             </form>
-            @if (empty($operationalReadiness['requirements']))
-                <form method="POST" action="{{ route('admin.predictive-analytics.generate-monthly') }}">
+            <div class="predictive-info-grid predictive-status-grid">
+                <div class="predictive-info-row"><span>Forecast Period</span><strong>{{ $formattedMonth }}</strong></div>
+                <div class="predictive-info-row"><span>Historical Data Cutoff</span><strong>{{ $formattedCutoff }}</strong></div>
+                <div class="predictive-info-row"><span>Forecast Horizon</span><strong>{{ $forecastHorizon ?? 'Unavailable' }}</strong></div>
+                <div class="predictive-info-row"><span>Forecast Status</span><strong>{{ $forecastStatus ?? 'Unavailable' }}</strong></div>
+            </div>
+        </div>
+
+        <div class="predictive-generation-section">
+            <h3>Forecast Generation</h3>
+            <div class="predictive-info-grid predictive-generation-grid">
+                <div class="predictive-info-row"><span>Eligible Historical Cutoff</span><strong>{{ $formattedOperationalCutoff }}</strong></div>
+                <div class="predictive-info-row"><span>Next Forecast Period</span><strong>{{ $formattedOperationalTarget }}</strong></div>
+            </div>
+            <div class="predictive-generation-footer">
+                <p class="predictive-readiness-note {{ $operationalGenerationReady ? 'ready' : 'blocked' }}">{{ $operationalGenerationMessage }}</p>
+                <form method="POST" action="{{ route('admin.predictive-analytics.generate-monthly') }}" class="predictive-generation-form">
                     @csrf
                     <input type="hidden" name="input_mode" value="operational">
-                    <button class="btn btn-primary" type="submit">Generate Monthly Forecast</button>
+                    <button class="predictive-dataset-button" type="submit" @disabled(! $operationalGenerationReady)>Generate Forecast</button>
                 </form>
-            @else
-                <p class="dataset-research-notice">Operational generation blocked: {{ implode(' ', $operationalReadiness['requirements']) }}</p>
-            @endif
-        @endif
-        <p class="dataset-research-notice">A generated result remains research-only until reporting coverage, geographic mappings, temporal evaluation, and administrative approval are verified.</p>
+            </div>
+        </div>
     </div>
     @if (!empty($forecastHistory))
     <div class="predictive-card-header"><div><h2>Forecast Releases &amp; Review</h2><span>Previously generated results and their current workflow status</span></div></div>
@@ -146,17 +173,16 @@
 
 <div class="predictive-grid">
 
-    <!-- Geographic Risk Distribution -->
+    <!-- Risk Distribution -->
 
     <section class="predictive-card">
 
         <div class="predictive-card-header">
 
-            <h2>Geographic Risk Distribution</h2>
+            <h2>Risk Distribution</h2>
 
             <span>
-                Distribution of predicted risk
-                levels for {{ $formattedMonth }}
+                Selected forecast: {{ $formattedMonth }}
             </span>
 
         </div>
@@ -180,7 +206,7 @@
                             <strong>{{ $level }} Risk</strong>
 
                             <span>
-                                {{ $count }} {{ $isOperationalForecast ? 'operational areas' : 'research areas' }}
+                                {{ $count }} areas
                                 ({{ number_format($percentage, 2) }}%)
                             </span>
 
@@ -228,7 +254,7 @@
 
         <div class="predictive-card-header">
 
-            <h2>Model Performance &amp; Validation</h2>
+            <h2>Model Performance</h2>
 
 
         </div>
@@ -236,23 +262,12 @@
         <div class="predictive-card-body">
 
             <div class="predictive-info-row">
-                <span>Geographic Coverage</span>
-                <strong>{{ $isOperationalForecast ? 'Approved Cebu City coverage' : 'Research labels; mapping unverified' }}</strong>
-            </div>
-
-            <div class="predictive-info-row"><span>Geographic validation</span><strong>{{ $geographicValidationStatus ?? 'Unavailable' }}</strong></div>
-            <div class="predictive-info-row"><span>Predictive validation</span><strong>{{ $predictiveValidationStatus ?? 'Unavailable' }}</strong></div>
-            <div class="predictive-info-row"><span>Deployment eligibility</span><strong>{{ $deploymentEligibility ?? 'Unavailable' }}</strong></div>
-
-            <div class="predictive-info-row">
-                <span>Classification Method</span>
-                <strong>Random Forest Classifier</strong>
+                <span>Model</span>
+                <strong>{{ $modelName ?? $modelType ?? 'Random Forest' }}</strong>
             </div>
 
             <div class="predictive-info-row">
-                <span>{{ ($isExperimentalDataset ?? false)
-                    ? 'Evaluation Accuracy (not validated)'
-                    : ($isOperationalForecast ? 'Evaluation Accuracy' : 'Research Evaluation Accuracy') }}</span>
+                <span>Evaluation Accuracy</span>
                 <strong>
                     {{ ($isExperimentalDataset ?? false)
                         ? 'Not verified'
@@ -263,7 +278,7 @@
             </div>
 
             <div class="predictive-info-row">
-                <span>{{ ($isExperimentalDataset ?? false) ? 'Macro F1 (not validated)' : 'Macro F1' }}</span>
+                <span>Macro F1</span>
                 <strong>
                     {{ ($isExperimentalDataset ?? false)
                         ? 'Not verified'
@@ -274,7 +289,7 @@
             </div>
 
             <div class="predictive-info-row">
-                <span>{{ ($isExperimentalDataset ?? false) ? 'Balanced Accuracy (not validated)' : 'Balanced Accuracy' }}</span>
+                <span>Balanced Accuracy</span>
                 <strong>
                     {{ ($isExperimentalDataset ?? false)
                         ? 'Not verified'
@@ -284,10 +299,12 @@
                 </strong>
             </div>
 
-            <details class="predictive-model-details"><summary>View Model Details</summary><div class="predictive-info-row"><span>Prediction source</span><strong>Historical Crime Statistics</strong></div><div class="predictive-info-row"><span>Prediction export</span><strong>{{ $predictionSourceFile ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Functional verification</span><strong>{{ $functionalVerificationStatus ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Geographic area count</span><strong>{{ $geographicAreaCount ?? 'Unavailable' }}</strong></div></details>
+            <div class="predictive-info-row"><span>Operational Validation</span><strong>{{ $isOperationalForecast ? 'Verified' : 'Not verified' }}</strong></div>
+
+            <details class="predictive-model-details"><summary>Model Details</summary><div class="predictive-info-row"><span>Geographic coverage</span><strong>{{ $isOperationalForecast ? 'Approved Cebu City coverage' : 'Research labels; mapping unverified' }}</strong></div><div class="predictive-info-row"><span>Geographic validation</span><strong>{{ $geographicValidationStatus ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Predictive validation</span><strong>{{ $predictiveValidationStatus ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Deployment eligibility</span><strong>{{ $deploymentEligibility ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Dataset type</span><strong>{{ $datasetType ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Input feature month</span><strong>{{ $formattedFeatureMonth }}</strong></div><div class="predictive-info-row"><span>Model version</span><strong>{{ $modelIdentifier ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Prediction source</span><strong>Historical Crime Statistics</strong></div><div class="predictive-info-row"><span>Prediction export</span><strong>{{ $predictionSourceFile ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Functional verification</span><strong>{{ $functionalVerificationStatus ?? 'Unavailable' }}</strong></div><div class="predictive-info-row"><span>Geographic area count</span><strong>{{ $geographicAreaCount ?? 'Unavailable' }}</strong></div></details>
 
             <div class="predictive-overview-note">
-                <strong>Research interpretation</strong>
+                <strong>Interpretation</strong>
                 <span>
                     Forecast values are estimates, not observed crime incidents. Historical evaluation metrics do not establish future forecast accuracy.
                     @if($isExperimentalDataset ?? false)
@@ -307,7 +324,7 @@
 
         <div class="predictive-card-header">
 
-            <h2>{{ $isOperationalForecast ? 'Operational Area Risk Predictions' : 'Research Area Risk Classifications' }}</h2>
+            <div><h2>Area Risk Classifications</h2><span>{{ number_format($directoryTotal ?? $totalBarangays) }} records in selected forecast</span></div>
 
 
         </div>
@@ -318,54 +335,46 @@
 
                 <!-- Search and Filter -->
 
-                <div class="predictive-toolbar">
+                <form method="GET" action="{{ route('admin.predictive-analytics.index') }}" class="predictive-toolbar">
+                    <input type="hidden" name="dataset" value="{{ $datasetKey }}">
 
                     <input
                         type="search"
                         id="predictiveBarangaySearch"
                         class="predictive-search"
-                        placeholder="Search {{ $isOperationalForecast ? 'operational' : 'research' }} areas..."
-                        aria-label="Search {{ $isOperationalForecast ? 'operational' : 'research' }} areas"
+                        name="search"
+                        value="{{ $directorySearch ?? '' }}"
+                        placeholder="Search areas..."
+                        aria-label="Search areas"
                     >
 
                     <select
                         id="predictiveRiskFilter"
                         class="predictive-filter"
+                        name="risk"
                         aria-label="Filter by risk level"
                     >
 
-                        <option value="all">
-                            All Risk Levels
-                        </option>
+                        <option value="all" @selected(($directoryRisk ?? 'all') === 'all')>All Risk Levels</option>
 
-                        <option value="High">
-                            High Risk
-                        </option>
+                        <option value="High" @selected(($directoryRisk ?? 'all') === 'High')>High Risk</option>
 
-                        <option value="Medium">
-                            Medium Risk
-                        </option>
+                        <option value="Medium" @selected(($directoryRisk ?? 'all') === 'Medium')>Medium Risk</option>
 
-                        <option value="Low">
-                            Low Risk
-                        </option>
+                        <option value="Low" @selected(($directoryRisk ?? 'all') === 'Low')>Low Risk</option>
 
                     </select>
 
-                </div>
-
-                <p class="predictive-scroll-hint">
-                    Scroll inside the table to view all {{ $isOperationalForecast ? 'operational area predictions' : 'research area classifications' }}.
-                </p>
+                    <button class="predictive-outline-button" type="submit">Filter</button>
+                </form>
 
                 <!-- Scrollable Table -->
 
                 <div
                     class="predictive-table-wrapper"
                     id="predictiveTableScroll"
-                    tabindex="0"
                     role="region"
-                    aria-label="Scrollable {{ $isOperationalForecast ? 'operational area risk predictions' : 'research area risk classifications' }}"
+                    aria-label="Area risk classifications"
                 >
 
                     <table
@@ -375,7 +384,7 @@
 
                         <thead>
                             <tr>
-                                <th>{{ $isOperationalForecast ? 'Operational Area' : 'Research Area' }}</th>
+                                <th>Area</th>
                                 <th>Predicted Risk</th>
                                 <th>Confidence</th>
                                 <th>Historical Crimes</th>
@@ -435,9 +444,7 @@
                                             : 'N/A' }}
                                     </td>
 
-                                    <td>
-                                        {{ $prediction['prediction_for_month'] }}
-                                    </td>
+                                    <td>{{ date_create_from_format('!Y-m', $prediction['prediction_for_month'])->format('M Y') }}</td>
 
                                 </tr>
 
@@ -454,29 +461,37 @@
                 <div
                     class="predictive-empty"
                     id="predictiveEmptyResult"
-                    hidden
+                    @if (($directoryFilteredTotal ?? $totalBarangays) > 0) hidden @endif
                 >
-                    No {{ $isOperationalForecast ? 'operational areas' : 'research areas' }} match your search
-                    or selected risk level.
+                    No areas match your search or selected risk level.
                 </div>
 
                 <!-- Results Counter -->
 
                 <div class="predictive-directory-summary">
+                    @php
+                        $filteredTotal = $directoryFilteredTotal ?? $totalBarangays;
+                        $pageNumber = $directoryPage ?? 1;
+                        $perPage = $directoryPerPage ?? 10;
+                        $firstRecord = $filteredTotal > 0 ? (($pageNumber - 1) * $perPage) + 1 : 0;
+                        $lastRecord = $filteredTotal > 0 ? min($filteredTotal, $pageNumber * $perPage) : 0;
+                    @endphp
+                    Showing <strong>{{ $firstRecord }}–{{ $lastRecord }}</strong> of <strong>{{ $filteredTotal }}</strong>
+                    records.
 
-                    Showing
+                </div>
 
-                    <strong id="predictiveVisibleCount">
-                        {{ $totalBarangays }}
-                    </strong>
-
-                    of
-
-                    <strong>
-                        {{ $totalBarangays }}
-                    </strong>
-
-                    {{ $isOperationalForecast ? 'operational area predictions' : 'research area classifications' }}.
+                <div class="predictive-pagination" aria-label="Classification pagination">
+                    @php
+                        $paginationQuery = array_filter([
+                            'dataset' => $datasetKey,
+                            'search' => $directorySearch ?? '',
+                            'risk' => ($directoryRisk ?? 'all') !== 'all' ? ($directoryRisk ?? 'all') : null,
+                        ], static fn ($value) => $value !== null && $value !== '');
+                    @endphp
+                    <a class="predictive-page-button {{ ($directoryPage ?? 1) <= 1 ? 'disabled' : '' }}" href="{{ ($directoryPage ?? 1) > 1 ? route('admin.predictive-analytics.index', array_merge($paginationQuery, ['page' => ($directoryPage ?? 1) - 1])) : '#' }}" aria-disabled="{{ ($directoryPage ?? 1) <= 1 ? 'true' : 'false' }}">Previous</a>
+                    <span>Page {{ $directoryPage ?? 1 }} / {{ $directoryTotalPages ?? 1 }}</span>
+                    <a class="predictive-page-button {{ ($directoryPage ?? 1) >= ($directoryTotalPages ?? 1) ? 'disabled' : '' }}" href="{{ ($directoryPage ?? 1) < ($directoryTotalPages ?? 1) ? route('admin.predictive-analytics.index', array_merge($paginationQuery, ['page' => ($directoryPage ?? 1) + 1])) : '#' }}" aria-disabled="{{ ($directoryPage ?? 1) >= ($directoryTotalPages ?? 1) ? 'true' : 'false' }}">Next</a>
 
                 </div>
 
@@ -502,103 +517,6 @@
 
 </div>
 
-<!-- Search and Risk Filter -->
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-
-    const searchInput = document.getElementById(
-        'predictiveBarangaySearch'
-    );
-
-    const riskFilter = document.getElementById(
-        'predictiveRiskFilter'
-    );
-
-    const visibleCount = document.getElementById(
-        'predictiveVisibleCount'
-    );
-
-    const emptyResult = document.getElementById(
-        'predictiveEmptyResult'
-    );
-
-    const scrollContainer = document.getElementById(
-        'predictiveTableScroll'
-    );
-
-    const rows = document.querySelectorAll(
-        '.predictive-barangay-row'
-    );
-
-    if (!searchInput || !riskFilter) {
-        return;
-    }
-
-    function filterPredictions() {
-
-        const searchValue = searchInput.value
-            .trim()
-            .toLowerCase();
-
-        const selectedRisk = riskFilter.value;
-
-        let visible = 0;
-
-        rows.forEach(function (row) {
-
-            const barangay = (
-                row.dataset.barangay || ''
-            ).toLowerCase();
-
-            const risk = row.dataset.risk || '';
-
-            const matchesSearch =
-                barangay.includes(searchValue);
-
-            const matchesRisk =
-                selectedRisk === 'all' ||
-                risk === selectedRisk;
-
-            const shouldShow =
-                matchesSearch && matchesRisk;
-
-            row.hidden = !shouldShow;
-
-            row.style.display =
-                shouldShow ? '' : 'none';
-
-            if (shouldShow) {
-                visible++;
-            }
-
-        });
-
-        if (visibleCount) {
-            visibleCount.textContent = visible;
-        }
-
-        if (emptyResult) {
-            emptyResult.hidden = visible !== 0;
-        }
-
-        // Return to the first visible result.
-        if (scrollContainer) {
-            scrollContainer.scrollTop = 0;
-        }
-    }
-
-    searchInput.addEventListener(
-        'input',
-        filterPredictions
-    );
-
-    riskFilter.addEventListener(
-        'change',
-        filterPredictions
-    );
-
-});
-</script>
+    </div>
 
 @endsection

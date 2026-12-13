@@ -107,6 +107,36 @@ final class CrimeHeatmapPresentation
         ]);
     }
 
+    public static function metrics(array $cells, ?int $completeMonths = null): array
+    {
+        $eligibleByGrid = [];
+        foreach ($cells as $cell) {
+            if ((int) ($cell['incident_count'] ?? 0) <= 0) {
+                continue;
+            }
+
+            $key = (string) ($cell['grid_x'] ?? '').':'.(string) ($cell['grid_y'] ?? '');
+            $eligibleByGrid[$key] = $cell;
+        }
+
+        $eligible = array_values($eligibleByGrid);
+        $mappedCount = array_sum(array_map(static fn (array $cell): int => max(0, (int) ($cell['incident_count'] ?? 0)), $eligible));
+        $highConcentrationCells = count(array_filter(
+            $eligible,
+            static fn (array $cell): bool => self::classificationForWeight((int) ($cell['incident_count'] ?? 0))['label'] === 'High concentration'
+        ));
+
+        return [
+            'mapped_count' => $mappedCount,
+            'mapped_areas' => count($eligible),
+            'high_concentration_cells' => $highConcentrationCells,
+            'monthly_average' => $completeMonths !== null && $completeMonths > 0
+                ? (float) $mappedCount / $completeMonths
+                : null,
+            'complete_months' => $completeMonths,
+        ];
+    }
+
     private static function isFiniteNumber(mixed $value): bool
     {
         return is_numeric($value) && is_finite((float) $value);

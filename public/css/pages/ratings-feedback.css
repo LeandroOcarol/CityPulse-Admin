@@ -41,10 +41,12 @@
 
 .feedback-summary-card {
     min-height: 76px;
+    min-width: 0;
 
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: space-between;
+    flex-direction: column;
 
     gap: 14px;
 
@@ -60,6 +62,8 @@
 }
 
 .feedback-summary-card span {
+    align-self: flex-start;
+    min-width: 0;
     color: var(--secondary-text);
 
     font-size: 12px;
@@ -71,10 +75,15 @@
 }
 
 .feedback-summary-card strong {
+    align-self: flex-end;
+    min-width: 0;
     color: var(--primary-green);
 
     font-size: 24px;
     font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
 

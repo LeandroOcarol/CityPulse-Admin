@@ -785,6 +785,10 @@
 
     form.addEventListener('submit', function () {
         updateZonePurpose();
+        form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+            button.disabled = true;
+            button.setAttribute('aria-disabled', 'true');
+        });
     });
 
     // Do not overwrite an existing edited zone's

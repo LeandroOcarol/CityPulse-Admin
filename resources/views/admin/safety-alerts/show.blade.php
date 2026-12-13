@@ -8,6 +8,10 @@
         rel="stylesheet"
         href="{{ asset('css/pages/safety-alert-show.css') }}"
     >
+    <link
+        rel="stylesheet"
+        href="{{ asset('css/pages/safety-alert-modal.css') }}"
+    >
 @endpush
 
 @section('content')
@@ -24,7 +28,7 @@
         );
 
         if ($creatorName === '') {
-            $creatorName = 'System / Not recorded';
+            $creatorName = 'Not recorded';
         }
 
     @endphp
@@ -63,7 +67,7 @@
                 <form
                     method="POST"
                     action="{{ route('admin.safety-alerts.status', $alert->alert_id) }}"
-                    onsubmit="return confirm('Deactivate this safety alert?');"
+                    data-safety-alert-action-form
                 >
                     @csrf
                     @method('PATCH')
@@ -74,7 +78,16 @@
                         value="0"
                     >
 
-                    <button class="alert-show-deactivate">
+                    <button
+                        class="alert-show-deactivate"
+                        type="submit"
+                        data-safety-alert-action
+                        data-safety-action="deactivate"
+                        data-alert-title="{{ $alert->title }}"
+                        data-alert-id="{{ $alert->alert_id }}"
+                        data-alert-level="{{ $alert->alert_level }}"
+                        data-alert-status="{{ ucfirst($alert->effective_status) }}"
+                    >
                         Deactivate
                     </button>
 
@@ -85,7 +98,7 @@
                 <form
                     method="POST"
                     action="{{ route('admin.safety-alerts.status', $alert->alert_id) }}"
-                    onsubmit="return confirm('Reactivate this safety alert?');"
+                    data-safety-alert-action-form
                 >
                     @csrf
                     @method('PATCH')
@@ -96,7 +109,16 @@
                         value="1"
                     >
 
-                    <button class="alert-show-reactivate">
+                    <button
+                        class="alert-show-reactivate"
+                        type="submit"
+                        data-safety-alert-action
+                        data-safety-action="activate"
+                        data-alert-title="{{ $alert->title }}"
+                        data-alert-id="{{ $alert->alert_id }}"
+                        data-alert-level="{{ $alert->alert_level }}"
+                        data-alert-status="{{ ucfirst($alert->effective_status) }}"
+                    >
                         Reactivate
                     </button>
 
@@ -108,12 +130,21 @@
             <form
                 method="POST"
                 action="{{ route('admin.safety-alerts.destroy', $alert->alert_id) }}"
-                onsubmit="return confirm('Are you sure you want to permanently delete this safety alert?');"
+                data-safety-alert-action-form
             >
                 @csrf
                 @method('DELETE')
 
-                <button class="alert-show-delete">
+                <button
+                    class="alert-show-delete"
+                    type="submit"
+                    data-safety-alert-action
+                    data-safety-action="delete"
+                    data-alert-title="{{ $alert->title }}"
+                    data-alert-id="{{ $alert->alert_id }}"
+                    data-alert-level="{{ $alert->alert_level }}"
+                    data-alert-status="{{ ucfirst($alert->effective_status) }}"
+                >
                     Delete Alert
                 </button>
 
@@ -184,25 +215,13 @@
                 <div class="alert-show-card-body">
 
                     <div class="alert-show-row">
-                        <span>Alert Level</span>
-                        <strong>{{ $alert->alert_level }}</strong>
-                    </div>
-
-                    <div class="alert-show-row">
-                        <span>Status</span>
-                        <strong>
-                            {{ ucfirst($alert->effective_status) }}
-                        </strong>
-                    </div>
-
-                    <div class="alert-show-row">
                         <span>Created By</span>
                         <strong>{{ $creatorName }}</strong>
                     </div>
 
                     <div class="alert-show-row">
 
-                        <span>Created</span>
+                        <span>Created At</span>
 
                         <strong>
                             {{
@@ -343,3 +362,7 @@
     </div>
 
 @endsection
+
+@push('scripts')
+    @include('admin.safety-alerts.partials.confirmation-modal')
+@endpush

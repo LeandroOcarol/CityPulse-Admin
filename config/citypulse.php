@@ -10,4 +10,5 @@ return [
     'portal_modes' => ['admin', 'ccpo'],
     'admin_database_connection' => env('ADMIN_DATABASE_CONNECTION', env('DB_CONNECTION', 'pgsql_runtime')),
     'ccpo_database_connection' => env('CCPO_DATABASE_CONNECTION', 'ccpo_runtime'),
+    'ccpo_source_organization' => env('CCPO_SOURCE_ORGANIZATION', 'Cebu City Police Office'),
 ];

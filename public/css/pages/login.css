@@ -192,3 +192,200 @@
         padding: 32px 23px;
     }
 }
+
+/* Admin login refinements. Keep the shared login styles above unchanged for CCPO. */
+.admin-login-page {
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.admin-login-page .login-card {
+    padding: 32px;
+}
+
+.admin-login-page .login-brand {
+    margin-bottom: 24px;
+}
+
+.admin-login-page .login-logo-box {
+    width: 76px;
+    height: 76px;
+    margin-bottom: 14px;
+    background: transparent;
+}
+
+.admin-login-logo {
+    display: block;
+    width: 76px;
+    height: 76px;
+    object-fit: contain;
+}
+
+.admin-login-page .login-brand h1 {
+    margin-bottom: 4px;
+}
+
+.admin-login-page .login-subtitle {
+    font-size: 16px;
+}
+
+.admin-login-page .form-group {
+    margin-bottom: 18px;
+}
+
+.admin-login-page .password-wrapper input {
+    padding-right: 48px;
+}
+
+.admin-login-page .password-toggle {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+}
+
+.password-toggle-icon {
+    display: block;
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.admin-login-page .login-button {
+    min-height: 48px;
+    margin-top: 2px;
+    padding: 0 14px;
+    cursor: pointer;
+}
+
+.admin-login-page .login-button:disabled {
+    cursor: wait;
+    opacity: 0.75;
+}
+
+.admin-login-page .security-note {
+    margin-top: 16px;
+    padding: 0;
+    background: transparent;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+@media (max-width: 500px) {
+    .admin-login-page .login-card {
+        padding: 28px 22px;
+    }
+}
+
+@media (max-height: 640px) {
+    .admin-login-page {
+        align-items: flex-start;
+    }
+
+    .admin-login-page .login-wrapper {
+        padding-top: 16px;
+        padding-bottom: 16px;
+    }
+}
+
+/* CCPO login uses the finalized Admin login presentation without changing Admin styling. */
+.ccpo-login-page {
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.ccpo-login-page .login-card {
+    padding: 32px;
+}
+
+.ccpo-login-page .login-brand {
+    margin-bottom: 24px;
+}
+
+.ccpo-login-page .login-logo-box {
+    width: 76px;
+    height: 76px;
+    margin-bottom: 14px;
+    background: transparent;
+}
+
+.ccpo-login-logo {
+    display: block;
+    width: 76px;
+    height: 76px;
+    object-fit: contain;
+}
+
+.ccpo-login-page .login-brand h1 {
+    margin-bottom: 4px;
+}
+
+.ccpo-login-page .login-subtitle {
+    font-size: 16px;
+}
+
+.ccpo-login-page .form-group {
+    margin-bottom: 18px;
+}
+
+.ccpo-login-page .password-wrapper input {
+    padding-right: 48px;
+}
+
+.ccpo-login-page .password-toggle {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+}
+
+.ccpo-login-page .login-button {
+    min-height: 48px;
+    margin-top: 2px;
+    padding: 0 14px;
+    cursor: pointer;
+}
+
+.ccpo-login-page .login-button:disabled {
+    cursor: wait;
+    opacity: 0.75;
+}
+
+.ccpo-login-page .security-note {
+    margin-top: 16px;
+    padding: 0;
+    background: transparent;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+@media (max-width: 500px) {
+    .ccpo-login-page .login-card {
+        padding: 28px 22px;
+    }
+}
+
+@media (max-height: 640px) {
+    .ccpo-login-page {
+        align-items: flex-start;
+    }
+
+    .ccpo-login-page .login-wrapper {
+        padding-top: 16px;
+        padding-bottom: 16px;
+    }
+}

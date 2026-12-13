@@ -464,3 +464,22 @@
         padding: 11px 0;
     }
 }
+
+/* Final Tourist Spot presentation refinements. */
+.spot-overview-category { margin: 8px 0 0; color: var(--secondary-text); font-size: 14px; }
+.spot-details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
+.spot-details-grid > .spot-card { height: 100%; }
+.spot-text-column { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
+.spot-text-column .spot-card { flex: 0 0 auto; }
+.spot-timezone-note { padding: 0 16px 15px; color: var(--secondary-text); font-size: 12px; }
+.spot-hours-open { color: var(--dark-green) !important; }
+.spot-hours-closed { color: var(--danger-red) !important; }
+.spot-hours-neutral { color: var(--secondary-text) !important; }
+.spot-image { max-height: 360px; object-fit: contain; background: var(--light-gray); }
+.spot-image-unavailable { padding: 56px 16px; border: 1px dashed var(--border-gray); border-radius: 8px; color: var(--secondary-text); text-align: center; }
+.spot-show-status-form { margin: 0; }
+.spot-show-reactivate { border: 1px solid var(--primary-green); background: var(--light-green); color: var(--dark-green); }
+
+@media (max-width: 950px) {
+    .spot-details-grid { grid-template-columns: 1fr; }
+}

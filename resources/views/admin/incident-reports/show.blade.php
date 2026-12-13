@@ -5,16 +5,13 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/pages/incident-report-show.css') }}">
-    @if($incidentV2Enabled ?? false)
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    @endif
 @endpush
 
 @section('content')
     @php
         $incidentType = $incident->incident_name ?? $incident->other_type ?? 'Other';
         $reporterName = trim(($incident->first_name ?? '') . ' ' . ($incident->last_name ?? ''));
-        $reporterName = $reporterName !== '' ? $reporterName : ($incident->email ?? 'Unknown');
+        $reporterName = $reporterName !== '' ? $reporterName : 'Unknown';
         $statusClass = strtolower($incident->status ?? 'pending');
         $reportedLatitude = $incident->latitude;
         $reportedLongitude = $incident->longitude;
@@ -84,23 +81,25 @@
             <div class="incident-show-card-header"><h2>Reporter Information</h2></div>
             <div class="incident-show-card-body incident-show-detail-grid">
                 <div><span class="incident-show-label">Full Name</span><span class="incident-show-value">{{ $reporterName }}</span></div>
-                <div><span class="incident-show-label">Email Address</span><span class="incident-show-value">{{ $incident->email ?? '—' }}</span></div>
-                <div><span class="incident-show-label">Contact Number</span><span class="incident-show-value">{{ $incident->phone_number ?? '—' }}</span></div>
+                <div><span class="incident-show-label">Email Address</span><span class="incident-show-value">{{ $incident->email ?? 'Unavailable' }}</span></div>
+                <div><span class="incident-show-label">Contact Number</span><span class="incident-show-value">{{ $incident->phone_number ?? 'Not provided' }}</span></div>
             </div>
         </section>
     </div>
 
-    <div class="incident-show-content-grid">
-        <section class="incident-show-card incident-description-card">
-            <div class="incident-show-card-header"><h2>Description</h2></div>
-            <div class="incident-show-text"><p>{{ $incident->description ?? '—' }}</p></div>
-        </section>
-        <section class="incident-show-card incident-image-card">
-            <div class="incident-show-card-header"><h2>Incident Image</h2></div>
+    <section class="incident-show-card incident-details-card">
+        <div class="incident-show-card-header"><h2>Incident Details</h2></div>
+        <div class="incident-details-grid">
+            <div class="incident-details-description">
+                <h3>Description</h3>
+                <div class="incident-show-text"><p>{{ $incident->description ?? '—' }}</p></div>
+            </div>
+            <div class="incident-details-image">
+                <h3>Incident Image</h3>
             @if(!empty($incident->image_url))
                 <div class="incident-image-container">
                     <a href="{{ route('admin.incident-reports.image', $incident->incident_id) }}" target="_blank" rel="noopener noreferrer" class="incident-image-link" title="Open full-size incident image">
-                        <img src="{{ route('admin.incident-reports.image', $incident->incident_id) }}" alt="Incident report image" class="incident-image" loading="lazy" onerror="this.hidden=true; this.closest('.incident-image-container').querySelector('.incident-image-error').hidden=false;">
+                        <img src="{{ route('admin.incident-reports.image', $incident->incident_id) }}" alt="Incident report image" class="incident-image" loading="lazy" onerror="this.hidden=true; this.closest('.incident-image-container').querySelector('.incident-image-error').hidden=false; this.closest('.incident-image-container').querySelector('.incident-image-hint').hidden=true;">
                     </a>
                     <p class="incident-image-error" hidden>Incident image unavailable.</p>
                     <p class="incident-image-hint">Click the image to view it at full size.</p>
@@ -108,8 +107,9 @@
             @else
                 <div class="incident-show-text"><p>No image was attached to this incident report.</p></div>
             @endif
-        </section>
-    </div>
+            </div>
+        </div>
+    </section>
 
     <section class="incident-show-card incident-location-card">
         <div class="incident-show-card-header incident-location-header">
@@ -202,34 +202,126 @@
     @endif
 
     @if($incidentV2Enabled)
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
-            document.addEventListener('DOMContentLoaded', function () {
+            window.showIncidentMapError = function () {
                 const mapElement = document.getElementById('incident-location-map');
-                if (!mapElement || typeof L === 'undefined') return;
-                const points = { reported: @json($reportedLatitude !== null && $reportedLongitude !== null ? [$reportedLatitude, $reportedLongitude] : null), proposed: @json($proposedLatitude !== null && $proposedLongitude !== null ? [$proposedLatitude, $proposedLongitude] : null), verified: @json($hasVerifiedLocation ? [$verifiedLatitude, $verifiedLongitude] : null) };
-                const initial = points.verified || points.proposed || points.reported || [10.3157, 123.8854];
-                const map = L.map(mapElement).setView(initial, 13);
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
-                const colors = { reported: '#2563eb', proposed: '#f59e0b', verified: '#198b46' };
-                Object.entries(points).forEach(([kind, point]) => { if (point) L.circleMarker(point, { radius: 8, color: colors[kind], fillColor: colors[kind], fillOpacity: .85 }).addTo(map).bindPopup(kind.charAt(0).toUpperCase() + kind.slice(1) + ' location'); });
-                const correctionPanel = document.getElementById('incident-correction-panel'); const toggle = document.querySelector('.incident-correction-toggle'); const cancel = document.querySelector('.incident-correction-cancel');
-                const setPoint = point => { if (correctionPanel) { correctionPanel.querySelector('input[name="latitude"]').value = point.lat.toFixed(6); correctionPanel.querySelector('input[name="longitude"]').value = point.lng.toFixed(6); } };
-                map.on('click', e => setPoint(e.latlng));
-                if (toggle && correctionPanel) toggle.addEventListener('click', () => { const open = correctionPanel.hidden; correctionPanel.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); if (open) map.invalidateSize(); });
-                if (cancel && correctionPanel) cancel.addEventListener('click', () => { correctionPanel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); });
-                const correctionHasErrors = @json($errors->has('latitude') || $errors->has('longitude') || $errors->has('reason'));
-                if (correctionHasErrors && toggle && correctionPanel) { correctionPanel.hidden = false; toggle.setAttribute('aria-expanded', 'true'); map.invalidateSize(); }
+                if (mapElement) {
+                    mapElement.innerHTML = '<div class="incident-map-error" role="status"><strong>Google Maps could not be loaded.</strong><span>Check the Google Maps API key and internet connection.</span></div>';
+                }
+            };
+
+            window.showIncidentMapUnavailable = function () {
+                const mapElement = document.getElementById('incident-location-map');
+                if (mapElement) {
+                    mapElement.innerHTML = '<div class="incident-map-error" role="status"><strong>Incident location unavailable.</strong><span>No valid coordinates were recorded for this report.</span></div>';
+                }
+            };
+
+            window.initIncidentLocationMap = async function () {
+                const mapElement = document.getElementById('incident-location-map');
+                if (!mapElement) return;
+
+                const points = {
+                    reported: @json($reportedLatitude !== null && $reportedLongitude !== null ? ['lat' => (float) $reportedLatitude, 'lng' => (float) $reportedLongitude] : null),
+                    proposed: @json($proposedLatitude !== null && $proposedLongitude !== null ? ['lat' => (float) $proposedLatitude, 'lng' => (float) $proposedLongitude] : null),
+                    verified: @json($hasVerifiedLocation ? ['lat' => (float) $verifiedLatitude, 'lng' => (float) $verifiedLongitude] : null),
+                };
+
+                const initial = points.verified || points.proposed || points.reported;
+                if (!initial) {
+                    window.showIncidentMapUnavailable();
+                    return;
+                }
+
+                try {
+                    const { Map } = await google.maps.importLibrary('maps');
+                    const { AdvancedMarkerElement } = await google.maps.importLibrary('marker');
+                    const map = new Map(mapElement, {
+                        center: initial,
+                        zoom: 15,
+                        mapId: 'DEMO_MAP_ID',
+                        mapTypeControl: false,
+                        streetViewControl: false,
+                        fullscreenControl: true,
+                        zoomControl: true,
+                        cameraControl: false,
+                        gestureHandling: 'greedy',
+                    });
+
+                    const colors = { reported: '#2563eb', proposed: '#f59e0b', verified: '#198b46' };
+                    const labels = { reported: 'Reported location', proposed: 'Proposed location', verified: 'Verified location' };
+                    Object.entries(points).forEach(([kind, point]) => {
+                        if (!point) return;
+                        const markerContent = document.createElement('div');
+                        markerContent.style.width = '16px';
+                        markerContent.style.height = '16px';
+                        markerContent.style.borderRadius = '50%';
+                        markerContent.style.backgroundColor = colors[kind];
+                        markerContent.style.border = '2px solid #ffffff';
+                        markerContent.style.boxShadow = '0 1px 4px rgba(0, 0, 0, .35)';
+                        markerContent.setAttribute('aria-label', labels[kind]);
+                        new AdvancedMarkerElement({
+                            map,
+                            position: point,
+                            title: labels[kind],
+                            content: markerContent,
+                        });
+                    });
+
+                    const correctionPanel = document.getElementById('incident-correction-panel');
+                    const toggle = document.querySelector('.incident-correction-toggle');
+                    const cancel = document.querySelector('.incident-correction-cancel');
+                    const setPoint = point => {
+                        if (!correctionPanel) return;
+                        correctionPanel.querySelector('input[name="latitude"]').value = point.lat().toFixed(6);
+                        correctionPanel.querySelector('input[name="longitude"]').value = point.lng().toFixed(6);
+                    };
+
+                    map.addListener('click', event => setPoint(event.latLng));
+                    if (toggle && correctionPanel) {
+                        toggle.addEventListener('click', () => {
+                            const open = correctionPanel.hidden;
+                            correctionPanel.hidden = !open;
+                            toggle.setAttribute('aria-expanded', String(open));
+                            if (open) google.maps.event.trigger(map, 'resize');
+                        });
+                    }
+                    if (cancel && correctionPanel) {
+                        cancel.addEventListener('click', () => {
+                            correctionPanel.hidden = true;
+                            toggle?.setAttribute('aria-expanded', 'false');
+                        });
+                    }
+                    const correctionHasErrors = @json($errors->has('latitude') || $errors->has('longitude') || $errors->has('reason'));
+                    if (correctionHasErrors && toggle && correctionPanel) {
+                        correctionPanel.hidden = false;
+                        toggle.setAttribute('aria-expanded', 'true');
+                    }
+                } catch (error) {
+                    window.showIncidentMapError();
+                }
+            };
+
+            document.addEventListener('DOMContentLoaded', function () {
                 const closeDialogs = () => document.querySelectorAll('.incident-confirmation-modal').forEach(dialog => dialog.hidden = true);
                 const openDialog = name => { const dialog = document.querySelector('[data-dialog="' + name + '"]'); if (dialog) dialog.hidden = false; };
                 document.querySelectorAll('[data-dialog-open]').forEach(button => button.addEventListener('click', () => openDialog(button.dataset.dialogOpen)));
                 document.querySelectorAll('.incident-dialog-cancel').forEach(button => button.addEventListener('click', closeDialogs));
-                const approveForm = document.querySelector('[data-review-form]'); const rejectForm = document.querySelector('[data-reject-form]'); const approveDialog = document.querySelector('[data-dialog="approve"]'); const rejectDialog = document.querySelector('[data-dialog="reject"]');
-                approveDialog?.querySelector('.incident-dialog-confirm')?.addEventListener('click', () => { closeDialogs(); approveForm.querySelectorAll('button').forEach(button => button.disabled = true); approveForm.submit(); });
-                const rejectionAck = rejectDialog?.querySelector('[data-rejection-ack]'); rejectionAck?.addEventListener('change', () => rejectDialog.querySelector('.incident-dialog-confirm').disabled = !rejectionAck.checked);
-                rejectDialog?.querySelector('.incident-dialog-confirm')?.addEventListener('click', () => { closeDialogs(); rejectForm.querySelectorAll('button').forEach(button => button.disabled = true); rejectForm.submit(); });
+                const approveForm = document.querySelector('[data-review-form]');
+                const rejectForm = document.querySelector('[data-reject-form]');
+                const approveDialog = document.querySelector('[data-dialog="approve"]');
+                const rejectDialog = document.querySelector('[data-dialog="reject"]');
+                approveDialog?.querySelector('.incident-dialog-confirm')?.addEventListener('click', () => { closeDialogs(); approveForm?.querySelectorAll('button').forEach(button => button.disabled = true); approveForm?.submit(); });
+                const rejectionAck = rejectDialog?.querySelector('[data-rejection-ack]');
+                rejectionAck?.addEventListener('change', () => rejectDialog.querySelector('.incident-dialog-confirm').disabled = !rejectionAck.checked);
+                rejectDialog?.querySelector('.incident-dialog-confirm')?.addEventListener('click', () => { closeDialogs(); rejectForm?.querySelectorAll('button').forEach(button => button.disabled = true); rejectForm?.submit(); });
                 document.querySelectorAll('[data-legacy-review-form]').forEach(form => form.addEventListener('submit', event => { const button = event.submitter; if (button?.dataset.confirmMessage && !confirm(button.dataset.confirmMessage)) event.preventDefault(); else if (button) button.disabled = true; }));
             });
         </script>
+        @if(filled(env('GOOGLE_MAPS_API_KEY')))
+            <script async src="https://maps.googleapis.com/maps/api/js?key={{ env('GOOGLE_MAPS_API_KEY') }}&loading=async&callback=initIncidentLocationMap&v=weekly" onerror="showIncidentMapError()"></script>
+        @else
+            <script>document.addEventListener('DOMContentLoaded', () => window.showIncidentMapError());</script>
+        @endif
     @endif
 @endsection

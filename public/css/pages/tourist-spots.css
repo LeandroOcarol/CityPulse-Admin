@@ -97,7 +97,8 @@
     min-height: 76px;
 
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
     justify-content: space-between;
 
     gap: 16px;
@@ -125,12 +126,18 @@
 }
 
 .spots-summary-value {
+    align-self: flex-end;
     flex-shrink: 0;
 
     color: var(--primary-green);
 
     font-size: 24px;
     font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
 }
 
 
@@ -291,7 +298,7 @@
 .spots-table {
     width: 100%;
 
-    min-width: 1180px;
+    min-width: 980px;
 
     border-collapse: collapse;
 
@@ -308,10 +315,6 @@
 
 .spots-table col.spots-column-status {
     width: 8%;
-}
-
-.spots-table col.spots-column-coordinates {
-    width: 14%;
 }
 
 .spots-table col.spots-column-hours {
@@ -375,6 +378,10 @@
 .spots-table-cell-added,
 .spots-table-cell-actions {
     white-space: nowrap;
+}
+
+.spots-table-cell-coordinates {
+    display: none;
 }
 
 .spots-table tbody tr:last-child td {
@@ -594,6 +601,20 @@
     background: #DDF1E3;
 }
 
+body.spot-status-modal-open { overflow: hidden; }
+.spot-status-modal[hidden] { display: none; }
+.spot-status-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; }
+.spot-status-modal-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .42); }
+.spot-status-modal-dialog { position: relative; width: min(100%, 440px); padding: 22px; border: 1px solid var(--border-gray); border-radius: 12px; background: var(--white); box-shadow: 0 18px 45px rgba(15, 23, 42, .18); }
+.spot-status-modal-dialog h2 { margin: 0; color: var(--primary-text); font-size: 18px; }
+.spot-status-modal-name { margin: 10px 0 0; color: var(--primary-green); font-weight: 700; overflow-wrap: anywhere; }
+.spot-status-modal-dialog > p:not(.spot-status-modal-name) { margin: 10px 0 0; color: var(--secondary-text); font-size: 14px; line-height: 1.55; }
+.spot-status-modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+.spot-status-modal-actions button { min-height: 38px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.spot-status-modal-cancel { border: 1px solid var(--border-gray); background: var(--white); color: var(--primary-text); }
+.spot-status-modal-confirm { border: 1px solid var(--primary-green); background: var(--primary-green); color: var(--white); }
+.spot-status-modal-confirm.is-danger { border-color: var(--danger-red); background: var(--danger-red); }
+
 /* Pagination */
 
 .spots-pagination {
@@ -687,7 +708,7 @@
     }
 
     .spots-table {
-        min-width: 1180px;
+        min-width: 0;
     }
 }
 

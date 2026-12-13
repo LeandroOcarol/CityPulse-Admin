@@ -8,6 +8,10 @@
         rel="stylesheet"
         href="{{ asset('css/pages/safety-alerts.css') }}"
     >
+    <link
+        rel="stylesheet"
+        href="{{ asset('css/pages/safety-alert-modal.css') }}"
+    >
 @endpush
 
 @section('content')
@@ -407,7 +411,7 @@
                                                 <form
                                                     method="POST"
                                                     action="{{ route('admin.safety-alerts.status', $alert->alert_id) }}"
-                                                    onsubmit="return confirm('Deactivate this safety alert?');"
+                                                    data-safety-alert-action-form
                                                 >
                                                     @csrf
                                                     @method('PATCH')
@@ -421,6 +425,12 @@
                                                     <button
                                                         type="submit"
                                                         class="alerts-more-item"
+                                                        data-safety-alert-action
+                                                        data-safety-action="deactivate"
+                                                        data-alert-title="{{ $alert->title }}"
+                                                        data-alert-id="{{ $alert->alert_id }}"
+                                                        data-alert-level="{{ $alert->alert_level }}"
+                                                        data-alert-status="{{ ucfirst($alert->effective_status) }}"
                                                     >
                                                         Deactivate
                                                     </button>
@@ -432,7 +442,7 @@
                                                 <form
                                                     method="POST"
                                                     action="{{ route('admin.safety-alerts.status', $alert->alert_id) }}"
-                                                    onsubmit="return confirm('Reactivate this safety alert?');"
+                                                    data-safety-alert-action-form
                                                 >
                                                     @csrf
                                                     @method('PATCH')
@@ -446,6 +456,12 @@
                                                     <button
                                                         type="submit"
                                                         class="alerts-more-item"
+                                                        data-safety-alert-action
+                                                        data-safety-action="activate"
+                                                        data-alert-title="{{ $alert->title }}"
+                                                        data-alert-id="{{ $alert->alert_id }}"
+                                                        data-alert-level="{{ $alert->alert_level }}"
+                                                        data-alert-status="{{ ucfirst($alert->effective_status) }}"
                                                     >
                                                         Reactivate
                                                     </button>
@@ -461,7 +477,7 @@
                                             <form
                                                 method="POST"
                                                 action="{{ route('admin.safety-alerts.destroy', $alert->alert_id) }}"
-                                                onsubmit="return confirm('Are you sure you want to permanently delete this safety alert?');"
+                                                data-safety-alert-action-form
                                             >
                                                 @csrf
                                                 @method('DELETE')
@@ -469,6 +485,12 @@
                                                 <button
                                                     type="submit"
                                                     class="alerts-more-item alerts-more-delete"
+                                                    data-safety-alert-action
+                                                    data-safety-action="delete"
+                                                    data-alert-title="{{ $alert->title }}"
+                                                    data-alert-id="{{ $alert->alert_id }}"
+                                                    data-alert-level="{{ $alert->alert_level }}"
+                                                    data-alert-status="{{ ucfirst($alert->effective_status) }}"
                                                 >
                                                     Delete
                                                 </button>
@@ -572,3 +594,7 @@
     </section>
 
 @endsection
+
+@push('scripts')
+    @include('admin.safety-alerts.partials.confirmation-modal')
+@endpush

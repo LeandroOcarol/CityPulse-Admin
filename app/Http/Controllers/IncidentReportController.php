@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use App\Services\PersonalDataMasker;
 use App\Services\SupabaseIncidentV2Client;
 use App\Services\SupabaseIncidentV2Exception;
 
@@ -151,7 +152,6 @@ class IncidentReportController extends Controller
                 'it.report_category',
                 'p.first_name',
                 'p.last_name',
-                'au.email'
             )
             ->selectRaw(
                 'CASE
@@ -195,12 +195,26 @@ class IncidentReportController extends Controller
             ->paginate(8)
             ->withQueryString();
 
-        $statistics = DB::table('incidents')
-            ->selectRaw('COUNT(*) AS total_incidents')
-            ->selectRaw(
-                "COUNT(*) FILTER (WHERE status = 'Pending') AS pending_incidents"
-            )
-            ->first();
+        $statistics = null;
+        $statisticsAvailable = true;
+
+        try {
+            $statistics = DB::table('incidents')
+                ->selectRaw('COUNT(*) AS total_incidents')
+                ->selectRaw(
+                    "COUNT(*) FILTER (WHERE status = 'Pending') AS pending_incidents"
+                )
+                ->selectRaw(
+                    "COUNT(*) FILTER (WHERE status = 'Approved') AS approved_incidents"
+                )
+                ->selectRaw(
+                    "COUNT(*) FILTER (WHERE status = 'Rejected') AS rejected_incidents"
+                )
+                ->first();
+        } catch (\Throwable $exception) {
+            report($exception);
+            $statisticsAvailable = false;
+        }
 
         $incidentTypes = DB::table('incident_types')
             ->orderBy('incident_name')
@@ -208,8 +222,11 @@ class IncidentReportController extends Controller
 
         return view('admin.incident-reports.index', [
             'incidents' => $incidents,
-            'totalIncidents' => (int) ($statistics->total_incidents ?? 0),
-            'pendingIncidents' => (int) ($statistics->pending_incidents ?? 0),
+            'totalIncidents' => $statistics?->total_incidents,
+            'pendingIncidents' => $statistics?->pending_incidents,
+            'approvedIncidents' => $statistics?->approved_incidents,
+            'rejectedIncidents' => $statistics?->rejected_incidents,
+            'statisticsAvailable' => $statisticsAvailable,
             'incidentTypes' => $incidentTypes,
             'search' => $search,
             'status' => $status,
@@ -236,6 +253,11 @@ class IncidentReportController extends Controller
         $incident = $this->getIncident($id);
 
         abort_if(!$incident, 404);
+
+        // Only masked presentation values leave the controller for the view.
+        // The original profile values remain unchanged in the database.
+        $incident->email = PersonalDataMasker::email($incident->email ?? null);
+        $incident->phone_number = PersonalDataMasker::phone($incident->phone_number ?? null);
 
         $revisions = collect();
         if ($this->v2Enabled()) {

@@ -36,6 +36,7 @@
         method="POST"
         action="{{ route('admin.safety-alerts.update', $alert->alert_id) }}"
         class="alert-form"
+        data-safety-alert-form
     >
 
         @csrf
@@ -65,7 +66,7 @@
                             required
                         >
 
-                            @foreach($zones as $zone)
+                        @foreach($zones as $zone)
 
                                 <option
                                     value="{{ $zone->zone_id }}"
@@ -74,7 +75,7 @@
                                     {{ $zone->zone_name }} — {{ $zone->zone_type }}
                                 </option>
 
-                            @endforeach
+                        @endforeach
 
                         </select>
 
@@ -110,6 +111,10 @@
 
                         </select>
 
+                        @error('alert_level')
+                            <span class="alert-error">{{ $message }}</span>
+                        @enderror
+
                     </div>
 
 
@@ -124,8 +129,13 @@
                             type="text"
                             name="title"
                             value="{{ old('title', $alert->title) }}"
+                            placeholder="Enter alert title"
                             required
                         >
+
+                        @error('title')
+                            <span class="alert-error">{{ $message }}</span>
+                        @enderror
 
                     </div>
 
@@ -140,8 +150,13 @@
                             id="message"
                             name="message"
                             rows="5"
+                            placeholder="Enter the safety advisory for tourists"
                             required
                         >{{ old('message', $alert->message) }}</textarea>
+
+                        @error('message')
+                            <span class="alert-error">{{ $message }}</span>
+                        @enderror
 
                     </div>
 
@@ -177,13 +192,17 @@
                             required
                         >
 
+                        @error('starts_at')
+                            <span class="alert-error">{{ $message }}</span>
+                        @enderror
+
                     </div>
 
 
                     <div class="alert-field">
 
                         <label for="ends_at">
-                            Ends At
+                            Ends At (Optional)
                         </label>
 
                         <input
@@ -192,6 +211,15 @@
                             name="ends_at"
                             value="{{ old('ends_at', !empty($alert->ends_at) ? \Carbon\Carbon::parse($alert->ends_at)->timezone('Asia/Manila')->format('Y-m-d\TH:i') : '') }}"
                         >
+
+                        @error('ends_at')
+                            <span class="alert-error">{{ $message }}</span>
+                        @enderror
+
+                        <span class="alert-helper">
+                            Leave the end date blank if the alert has no scheduled end.
+                        </span>
+                        <span class="alert-helper">All times are in Philippine Standard Time (UTC+8).</span>
 
                     </div>
 
@@ -214,6 +242,7 @@
             <button
                 type="submit"
                 class="alert-save-button"
+                data-safety-alert-submit
             >
                 Save Changes
             </button>
@@ -223,3 +252,7 @@
     </form>
 
 @endsection
+
+@push('scripts')
+    @include('admin.safety-alerts.partials.form-script')
+@endpush

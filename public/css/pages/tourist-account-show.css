@@ -237,48 +237,6 @@
     color: var(--secondary-text);
 }
 
-.tourist-profile-role,
-.tourist-profile-email {
-    display: block;
-
-    margin-top: 4px;
-
-    color: var(--secondary-text);
-
-    font-size: 13px;
-
-    overflow-wrap: anywhere;
-}
-
-.tourist-profile-id {
-    max-width: 340px;
-
-    text-align: right;
-}
-
-.tourist-profile-id span {
-    display: block;
-
-    margin-bottom: 3px;
-
-    color: var(--secondary-text);
-
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.tourist-profile-id strong {
-    display: block;
-
-    color: var(--primary-text);
-
-    font-size: 13px;
-    font-weight: 600;
-
-    overflow-wrap: anywhere;
-}
-
-
 /* Activity */
 
 .tourist-activity-grid {
@@ -313,6 +271,8 @@
 }
 
 .tourist-activity-card span {
+    min-width: 0;
+
     color: var(--secondary-text);
 
     font-size: 12px;
@@ -324,10 +284,15 @@
 }
 
 .tourist-activity-card strong {
+    min-width: 0;
+
     color: var(--primary-green);
 
     font-size: 22px;
     font-weight: 700;
+
+    overflow-wrap: anywhere;
+    text-align: right;
 }
 
 
@@ -341,7 +306,7 @@
 
     gap: 16px;
 
-    align-items: start;
+    align-items: stretch;
 }
 
 .tourist-detail-card {
@@ -355,6 +320,9 @@
     border-radius: 10px;
 
     box-shadow: var(--shadow-small);
+
+    display: flex;
+    flex-direction: column;
 }
 
 .tourist-detail-header {
@@ -470,12 +438,6 @@
         align-items: flex-start;
 
         flex-direction: column;
-    }
-
-    .tourist-profile-id {
-        max-width: 100%;
-
-        text-align: left;
     }
 
     .tourist-activity-grid {

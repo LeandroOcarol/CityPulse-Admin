@@ -31,11 +31,15 @@
         <div class="incident-summary-card">
 
             <span class="incident-summary-label">
-                Incident Reports
+                Total Reports
             </span>
 
             <strong class="incident-summary-value">
-                {{ number_format($totalIncidents) }}
+                @if($statisticsAvailable ?? false)
+                    {{ number_format((int) $totalIncidents) }}
+                @else
+                    Unavailable
+                @endif
             </strong>
 
         </div>
@@ -48,7 +52,45 @@
             </span>
 
             <strong class="incident-summary-value">
-                {{ number_format($pendingIncidents) }}
+                @if($statisticsAvailable ?? false)
+                    {{ number_format((int) $pendingIncidents) }}
+                @else
+                    Unavailable
+                @endif
+            </strong>
+
+        </div>
+
+
+        <div class="incident-summary-card">
+
+            <span class="incident-summary-label">
+                Approved
+            </span>
+
+            <strong class="incident-summary-value">
+                @if($statisticsAvailable ?? false)
+                    {{ number_format((int) $approvedIncidents) }}
+                @else
+                    Unavailable
+                @endif
+            </strong>
+
+        </div>
+
+
+        <div class="incident-summary-card">
+
+            <span class="incident-summary-label">
+                Rejected
+            </span>
+
+            <strong class="incident-summary-value">
+                @if($statisticsAvailable ?? false)
+                    {{ number_format((int) $rejectedIncidents) }}
+                @else
+                    Unavailable
+                @endif
             </strong>
 
         </div>
@@ -191,7 +233,7 @@
                         <th>Type</th>
                         <th>Reporter</th>
                         <th>Status</th>
-                        <th>Date</th>
+                        <th>Date Submitted</th>
                         <th>Actions</th>
                     </tr>
 
@@ -210,9 +252,7 @@
                             );
 
                             if ($reporterName === '') {
-                                $reporterName =
-                                    $incident->email
-                                    ?? 'Unknown';
+                                $reporterName = 'Unknown';
                             }
 
                             $incidentType =
@@ -258,14 +298,6 @@
                                     <strong>
                                         {{ $reporterName }}
                                     </strong>
-
-                                    @if(!empty($incident->email))
-
-                                        <span>
-                                            {{ $incident->email }}
-                                        </span>
-
-                                    @endif
 
                                 </div>
 
@@ -316,7 +348,7 @@
                                         method="POST"
                                         action="{{ route('admin.incident-reports.destroy', $incident->incident_id) }}"
                                         class="incident-delete-form"
-                                        onsubmit="return confirm('Are you sure you want to permanently delete this incident report?');"
+                                        data-incident-delete-form
                                     >
                                         @csrf
                                         @method('DELETE')
@@ -324,6 +356,10 @@
                                         <button
                                             type="submit"
                                             class="incident-delete-button"
+                                            data-incident-title="{{ $incident->title }}"
+                                            data-incident-id="{{ $incident->incident_id }}"
+                                            data-incident-status="{{ $incident->status }}"
+                                            aria-haspopup="dialog"
                                         >
                                             Delete
                                         </button>
@@ -433,4 +469,157 @@
 
     </section>
 
+    <div
+        class="incident-delete-modal"
+        data-incident-delete-modal
+        hidden
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="incident-delete-modal-title"
+        aria-describedby="incident-delete-modal-message"
+    >
+        <div class="incident-delete-backdrop" data-incident-delete-dismiss></div>
+        <section class="incident-delete-dialog">
+            <button
+                type="button"
+                class="incident-delete-close"
+                data-incident-delete-dismiss
+                aria-label="Close delete confirmation"
+            >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M6 6l12 12M18 6L6 18"></path>
+                </svg>
+            </button>
+
+            <div class="incident-delete-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>
+                </svg>
+            </div>
+
+            <h2 id="incident-delete-modal-title">Delete Incident Report</h2>
+            <p id="incident-delete-modal-message">
+                Are you sure you want to permanently delete this incident report?
+            </p>
+
+            <div class="incident-delete-summary">
+                <strong data-incident-delete-title></strong>
+                <span>Incident ID: <b data-incident-delete-id></b></span>
+                <span class="incident-delete-summary-status">
+                    Status:
+                    <b data-incident-delete-status></b>
+                </span>
+            </div>
+
+            <p class="incident-delete-warning">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M12 3l9 17H3L12 3zM12 9v4M12 17h.01"></path>
+                </svg>
+                <span>This action cannot be undone.</span>
+            </p>
+
+            <div class="incident-delete-modal-actions">
+                <button type="button" class="incident-delete-cancel" data-incident-delete-dismiss>
+                    Cancel
+                </button>
+                <button type="button" class="incident-delete-confirm" data-incident-delete-confirm>
+                    Delete Report
+                </button>
+            </div>
+        </section>
+    </div>
+
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.querySelector('[data-incident-delete-modal]');
+            if (!modal) return;
+
+            const title = modal.querySelector('[data-incident-delete-title]');
+            const id = modal.querySelector('[data-incident-delete-id]');
+            const status = modal.querySelector('[data-incident-delete-status]');
+            const cancel = modal.querySelector('.incident-delete-cancel');
+            const confirm = modal.querySelector('[data-incident-delete-confirm]');
+            const close = modal.querySelector('.incident-delete-close');
+            let activeTrigger = null;
+            let pendingForm = null;
+            let previousBodyOverflow = '';
+
+            const closeModal = () => {
+                modal.hidden = true;
+                document.body.style.overflow = previousBodyOverflow;
+                pendingForm = null;
+                if (activeTrigger && document.contains(activeTrigger)) {
+                    activeTrigger.focus();
+                }
+                activeTrigger = null;
+            };
+
+            const openModal = (trigger, form) => {
+                activeTrigger = trigger;
+                pendingForm = form;
+                title.textContent = trigger.dataset.incidentTitle || 'Incident report';
+                id.textContent = '#' + (trigger.dataset.incidentId || 'Unavailable');
+                status.textContent = trigger.dataset.incidentStatus || 'Unavailable';
+                status.className = 'incident-delete-status-badge incident-status-' +
+                    (trigger.dataset.incidentStatus || 'pending').toLowerCase();
+                confirm.disabled = false;
+                confirm.textContent = 'Delete Report';
+                cancel.disabled = false;
+                close.disabled = false;
+                modal.hidden = false;
+                previousBodyOverflow = document.body.style.overflow;
+                document.body.style.overflow = 'hidden';
+                window.requestAnimationFrame(() => cancel.focus());
+            };
+
+            document.querySelectorAll('[data-incident-delete-form]').forEach(form => {
+                form.addEventListener('submit', function (event) {
+                    if (form.dataset.confirmed === '1') return;
+                    event.preventDefault();
+                    const trigger = form.querySelector('.incident-delete-button');
+                    if (trigger) openModal(trigger, form);
+                });
+            });
+
+            modal.querySelectorAll('[data-incident-delete-dismiss]').forEach(button => {
+                button.addEventListener('click', closeModal);
+            });
+
+            confirm.addEventListener('click', function () {
+                if (!pendingForm || pendingForm.dataset.confirmed === '1') return;
+                pendingForm.dataset.confirmed = '1';
+                confirm.disabled = true;
+                cancel.disabled = true;
+                close.disabled = true;
+                confirm.textContent = 'Deleting...';
+                const submitButton = pendingForm.querySelector('.incident-delete-button');
+                if (submitButton) submitButton.disabled = true;
+                pendingForm.requestSubmit();
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (modal.hidden) return;
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeModal();
+                    return;
+                }
+                if (event.key !== 'Tab') return;
+                const focusable = [close, cancel, confirm].filter(button => button && !button.disabled);
+                if (!focusable.length) return;
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            });
+        });
+    </script>
+@endpush

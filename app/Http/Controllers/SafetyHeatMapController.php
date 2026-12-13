@@ -104,7 +104,9 @@ class SafetyHeatMapController extends Controller
         $metadata = $summary['metadata'] ?? $timeframe->resolve('all');
         $legacyPeriod = $this->periodBoundary($cells, 'period_start');
         $legacyEnd = $this->periodBoundary($cells, 'period_end');
-        $legacyPeriod = $legacyPeriod !== null && $legacyEnd !== null ? $legacyPeriod.' to '.$legacyEnd : 'Unavailable';
+        $legacyPeriod = $legacyPeriod !== null && $legacyEnd !== null
+            ? $this->formatPeriod(['resolved_start' => $legacyPeriod, 'resolved_end' => $legacyEnd])
+            : 'Unavailable';
         $metadata['source_mode'] = 'published_aggregate';
         $metadata['availability_status'] = $metadata['availability_status'] ?? ($dataStatus === 'available' ? 'available' : $dataStatus);
 
@@ -113,6 +115,23 @@ class SafetyHeatMapController extends Controller
 
     private function render(array $cells, string $dataStatus, ?string $dataError, string $period, array $metadata = [], array $summary = [], string $reportingPeriod = 'Unavailable', string $mapPeriod = 'Unavailable')
     {
+        $completeMonths = $period !== 'all' && ($metadata['available'] ?? false) && ($metadata['coverage_status'] ?? null) === 'complete'
+            ? $this->completeMonths($metadata['resolved_start'] ?? null, $metadata['resolved_end'] ?? null)
+            : null;
+        $metrics = $dataStatus === 'unavailable'
+            ? [
+                'mapped_count' => null,
+                'mapped_areas' => null,
+                'high_concentration_cells' => null,
+                'monthly_average' => null,
+                'complete_months' => null,
+            ]
+            : CrimeHeatmapPresentation::metrics($cells, $completeMonths);
+        $mapCoverage = $period === 'all' ? $mapPeriod : $reportingPeriod;
+        $operationalCoverage = $period !== 'all' && ($metadata['available'] ?? false) && ($metadata['coverage_status'] ?? null) === 'complete'
+            ? $reportingPeriod
+            : 'Unavailable';
+
         return view(
             'admin.safety-heat-map.index',
             [
@@ -120,9 +139,14 @@ class SafetyHeatMapController extends Controller
                 'dataStatus' => $dataStatus,
                 'dataError' => $dataError,
                 'summary' => $summary,
-                'historicalPeriod' => $reportingPeriod,
-                'mapPeriod' => $mapPeriod,
-                'coverageLabel' => $period === 'all' ? 'Legacy aggregate fallback' : (($metadata['available'] ?? true) ? 'Verified operational coverage' : 'Unavailable'),
+                'heatmapMetrics' => $metrics,
+                'mappedCountLabel' => $period === 'all' ? 'Total Incident Weight' : 'Total Mapped Crimes',
+                'historicalPeriod' => $mapCoverage,
+                'mapPeriod' => $mapCoverage,
+                'coverageLabel' => $period === 'all' ? 'Legacy historical aggregate' : (($metadata['available'] ?? false) ? 'Verified operational coverage' : 'Unavailable'),
+                'dataSourceLabel' => $period === 'all' ? 'Published historical aggregate' : 'Verified temporal publication',
+                'verifiedReportingCoverage' => $operationalCoverage,
+                'analysisType' => 'Historical concentration',
                 'period' => $period,
                 'timeframeMetadata' => $metadata,
                 'timeframeOptions' => [
@@ -137,9 +161,33 @@ class SafetyHeatMapController extends Controller
 
     private function formatPeriod(array $metadata): string
     {
-        return !empty($metadata['resolved_start']) && !empty($metadata['resolved_end'])
-            ? $metadata['resolved_start'].' to '.$metadata['resolved_end']
-            : 'Unavailable';
+        if (empty($metadata['resolved_start']) || empty($metadata['resolved_end'])) {
+            return 'Unavailable';
+        }
+
+        try {
+            $start = \Carbon\CarbonImmutable::parse($metadata['resolved_start'], 'Asia/Manila')->format('M j, Y');
+            $end = \Carbon\CarbonImmutable::parse($metadata['resolved_end'], 'Asia/Manila')->format('M j, Y');
+
+            return $start.' – '.$end;
+        } catch (\Throwable) {
+            return 'Unavailable';
+        }
+    }
+
+    private function completeMonths(?string $start, ?string $end): ?int
+    {
+        if ($start === null || $end === null) {
+            return null;
+        }
+
+        try {
+            return \Carbon\CarbonImmutable::parse($start, 'Asia/Manila')
+                ->startOfMonth()
+                ->diffInMonths(\Carbon\CarbonImmutable::parse($end, 'Asia/Manila')->startOfMonth()) + 1;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function periodBoundary(array $cells, string $field): ?string

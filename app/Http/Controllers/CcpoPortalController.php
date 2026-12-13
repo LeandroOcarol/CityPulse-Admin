@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\DatasetManagementService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class CcpoPortalController extends Controller
 {
@@ -25,33 +26,73 @@ class CcpoPortalController extends Controller
         ]);
     }
 
-    public function submissions(DatasetManagementService $service)
+    public function submissions(Request $request, DatasetManagementService $service)
     {
         [$datasets, $available, $error] = $this->accountSubmissions($service);
 
+        $search = trim((string) $request->query('search', ''));
+        $validationStatus = (string) $request->query('validation_status', 'all');
+        $reviewStatus = (string) $request->query('review_status', 'all');
+        $hasFilters = $search !== '' || $validationStatus !== 'all' || $reviewStatus !== 'all';
+
+        if ($available) {
+            $datasets = $datasets->filter(function (array $dataset) use ($search, $validationStatus, $reviewStatus): bool {
+                $filename = strtolower((string) ($dataset['original_filename'] ?? ''));
+                $matchesSearch = $search === '' || str_contains($filename, strtolower($search));
+                $matchesValidation = $validationStatus === 'all' || ($dataset['validation_status'] ?? null) === $validationStatus;
+                $matchesReview = $reviewStatus === 'all' || ($dataset['review_status'] ?? null) === $reviewStatus;
+
+                return $matchesSearch && $matchesValidation && $matchesReview;
+            })->values();
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = 10;
+        $total = $datasets->count();
+        $paginated = new LengthAwarePaginator(
+            $datasets->forPage($page, $perPage)->values(),
+            $total,
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->except('page')]
+        );
+
         return view('ccpo.submissions.index', [
-            'datasets' => $datasets,
+            'datasets' => $paginated,
             'submissionsAvailable' => $available,
             'submissionError' => $error,
+            'search' => $search,
+            'validationStatus' => $validationStatus,
+            'reviewStatus' => $reviewStatus,
+            'validationStatuses' => ['pending', 'validating', 'validation_failed', 'ready_for_import'],
+            'reviewStatuses' => ['pending_review', 'approved', 'rejected'],
+            'hasFilters' => $hasFilters,
         ]);
     }
 
     public function create(DatasetManagementService $service)
     {
-        return view('ccpo.submissions.create', ['maxUploadKilobytes' => $service->maxUploadKilobytes()]);
+        return view('ccpo.submissions.create', [
+            'maxUploadKilobytes' => $service->maxUploadKilobytes(),
+            'sourceOrganization' => (string) config('citypulse.ccpo_source_organization'),
+        ]);
     }
 
     public function store(Request $request, DatasetManagementService $service)
     {
         $validated = $request->validate([
-            'source_organization' => ['required', 'string', 'max:120'],
             'coverage_start' => ['nullable', 'date'],
             'coverage_end' => ['nullable', 'date', 'after_or_equal:coverage_start'],
             'dataset' => ['required', 'file', 'max:'.$service->maxUploadKilobytes(), 'mimes:csv,xlsx'],
         ]);
 
+        $sourceOrganization = trim((string) config('citypulse.ccpo_source_organization'));
+        if ($sourceOrganization === '') {
+            return back()->withInput()->withErrors(['dataset' => 'The authorized CCPO source organization is not configured.']);
+        }
+
         try {
-            $record = $service->stage($validated['dataset'], $validated['source_organization'], [
+            $record = $service->stage($validated['dataset'], $sourceOrganization, [
                 'submitted_by' => (string) session('admin_user.id'),
                 'declared_coverage_start' => $validated['coverage_start'] ?? null,
                 'declared_coverage_end' => $validated['coverage_end'] ?? null,
@@ -70,7 +111,7 @@ class CcpoPortalController extends Controller
             $userId = (string) session('admin_user.id');
             $datasets = collect($service->inventory())
                 ->filter(fn (array $item) => ($item['submitted_by'] ?? null) === $userId)
-                ->sortByDesc('uploaded_at')
+                ->sortByDesc(fn (array $item): string => (string) ($item['uploaded_at'] ?? '').'|'.(string) ($item['id'] ?? ''))
                 ->values();
 
             return [$datasets, true, null];

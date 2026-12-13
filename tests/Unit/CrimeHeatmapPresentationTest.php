@@ -72,6 +72,46 @@ class CrimeHeatmapPresentationTest extends TestCase
         );
     }
 
+    public function test_metrics_sum_distinct_published_cell_weights_and_count_distinct_grid_cells(): void
+    {
+        $metrics = CrimeHeatmapPresentation::metrics([
+            $this->cell(5, 1, 1),
+            $this->cell(7, 1, 1),
+            $this->cell(9, 2, 1),
+        ], null);
+
+        self::assertSame(16, $metrics['mapped_count']);
+        self::assertSame(2, $metrics['mapped_areas']);
+        self::assertSame(0, $metrics['high_concentration_cells']);
+        self::assertNull($metrics['monthly_average']);
+    }
+
+    public function test_metrics_calculate_monthly_average_only_with_supported_complete_months(): void
+    {
+        $metrics = CrimeHeatmapPresentation::metrics([
+            $this->cell(12, 1, 1),
+            $this->cell(8, 2, 1),
+        ], 4);
+
+        self::assertSame(20, $metrics['mapped_count']);
+        self::assertSame(2, $metrics['mapped_areas']);
+        self::assertSame(0, $metrics['high_concentration_cells']);
+        self::assertSame(5.0, $metrics['monthly_average']);
+    }
+
+    public function test_metrics_count_high_concentration_cells_using_distinct_grid_cells(): void
+    {
+        $metrics = CrimeHeatmapPresentation::metrics([
+            $this->cell(150, 1, 1),
+            $this->cell(200, 2, 2),
+            $this->cell(200, 2, 2),
+        ]);
+
+        self::assertSame(350, $metrics['mapped_count']);
+        self::assertSame(2, $metrics['mapped_areas']);
+        self::assertSame(2, $metrics['high_concentration_cells']);
+    }
+
     private function cell(int $weight, int $gridX, int $gridY): array
     {
         return [

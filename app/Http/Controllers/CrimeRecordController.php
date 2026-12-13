@@ -15,10 +15,14 @@ class CrimeRecordController extends Controller
 
     public function index(Request $request)
     {
-        if (!session()->has('admin_user')) {
-            return redirect()->route('admin.login');
-        }
+        return redirect()->route('admin.datasets.index', array_merge(
+            ['tab' => 'crime'],
+            $request->query()
+        ));
+    }
 
+    public function directoryData(Request $request): array
+    {
         $search = trim($request->get('search', ''));
         $severity = trim($request->get('severity', 'all'));
         $type = trim($request->get('type', 'all'));
@@ -115,7 +119,7 @@ class CrimeRecordController extends Controller
         $crimeRecords = $query
             ->orderByDesc('c.crime_date')
             ->orderByDesc('c.crime_id')
-            ->paginate(8)
+            ->paginate(10)
             ->withQueryString();
 
         $totalRecords = DB::table('crime_data')
@@ -134,9 +138,7 @@ class CrimeRecordController extends Controller
         $crimeTypes = $this->getCrimeTypes();
         $zones = $this->getZones();
 
-        return view(
-            'admin.crime-records.index',
-            [
+        return [
                 'crimeRecords' => $crimeRecords,
                 'totalRecords' => $totalRecords,
                 'totalCrimeCount' => $totalCrimeCount,
@@ -147,8 +149,7 @@ class CrimeRecordController extends Controller
                 'severity' => $severity,
                 'type' => $type,
                 'zone' => $zone,
-            ]
-        );
+        ];
     }
 
 

@@ -42,7 +42,7 @@
         <div class="spots-summary-card">
 
             <span class="spots-summary-label">
-                Tourist Spots
+                Total Tourist Spots
             </span>
 
             <strong class="spots-summary-value">
@@ -218,7 +218,6 @@
                     <col class="spots-column-spot">
                     <col class="spots-column-category">
                     <col class="spots-column-status">
-                    <col class="spots-column-coordinates">
                     <col class="spots-column-hours">
                     <col class="spots-column-added">
                     <col class="spots-column-actions">
@@ -230,7 +229,6 @@
                         <th>Spot</th>
                         <th>Category</th>
                         <th>Status</th>
-                        <th>Coordinates</th>
                         <th>Hours</th>
                         <th>Added</th>
                         <th>Actions</th>
@@ -290,6 +288,7 @@
                             </td>
 
 
+                            @if(false)
                             <td class="spots-table-cell spots-table-cell-coordinates">
 
                                 @if(
@@ -319,6 +318,7 @@
 
                             </td>
 
+                            @endif
 
                             <td class="spots-table-cell spots-table-cell-hours">
                                 @php
@@ -352,12 +352,13 @@
                                     };
                                     $hasKnownSchedule = collect($scheduleGroups)
                                         ->contains(fn (array $group) => $group['status'] !== 'unknown');
-                                    $hoursStatus = $spot->schedule_status
-                                        ?? ($scheduleGroups ? 'Hours Unknown' : null);
+                                    $hoursStatus = $scheduleGroups
+                                        ? ($spot->schedule_status ?? 'Hours Not Available')
+                                        : (!empty($spot->opening_hours) ? 'Opening Hours' : 'Hours Not Available');
                                     $hoursStatusClass = match ($hoursStatus) {
                                         'Open Now' => 'spots-hours-status-open',
                                         'Closed Now' => 'spots-hours-status-closed',
-                                        'Hours Unknown' => 'spots-hours-status-unknown',
+                                        'Hours Not Available' => 'spots-hours-status-unknown',
                                         default => 'spots-hours-status-legacy',
                                     };
                                 @endphp
@@ -446,7 +447,9 @@
                                             method="POST"
                                             action="{{ route('admin.tourist-spots.status', $spot->tourist_id) }}"
                                             class="spots-status-form"
-                                            onsubmit="return confirm('Deactivate this tourist spot? It will remain in the database and can be reactivated later.');"
+                                            data-spot-status-form
+                                            data-spot-name="{{ $spot->name }}"
+                                            data-next-status="inactive"
                                         >
                                             @csrf
                                             @method('PATCH')
@@ -472,7 +475,9 @@
                                             method="POST"
                                             action="{{ route('admin.tourist-spots.status', $spot->tourist_id) }}"
                                             class="spots-status-form"
-                                            onsubmit="return confirm('Reactivate this tourist spot?');"
+                                            data-spot-status-form
+                                            data-spot-name="{{ $spot->name }}"
+                                            data-next-status="active"
                                         >
                                             @csrf
                                             @method('PATCH')
@@ -487,7 +492,7 @@
                                                 type="submit"
                                                 class="spots-reactivate-button"
                                             >
-                                                Reactivate
+                                                Activate
                                             </button>
 
                                         </form>
@@ -505,7 +510,7 @@
                         <tr>
 
                             <td
-                                colspan="7"
+                                colspan="6"
                                 class="spots-empty"
                             >
                                 No tourist spots found.
@@ -598,5 +603,7 @@
         </div>
 
     </section>
+
+    @include('admin.tourist-spots.partials.status-modal')
 
 @endsection

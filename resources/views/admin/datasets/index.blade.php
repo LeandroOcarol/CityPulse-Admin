@@ -7,9 +7,18 @@
 
 @section('content')
 <section class="page-header dataset-header">
-    <div><p class="eyebrow">Historical data</p><h1>Dataset Management</h1><p class="page-subtitle">Manage historical crime datasets and their review readiness.</p></div>
-    <a class="btn btn-primary" href="{{ route('admin.datasets.create') }}">Upload New Dataset</a>
+    <div><h1>Dataset Management</h1></div>
+    @if (($activeTab ?? 'historical') === 'historical')<a class="btn btn-primary" href="{{ route('admin.datasets.create') }}">Upload New Dataset</a>@endif
 </section>
+
+<nav class="dataset-tabs" aria-label="Dataset management sections">
+    <a class="dataset-tab {{ ($activeTab ?? 'historical') === 'historical' ? 'active' : '' }}" href="{{ route('admin.datasets.index', ['tab' => 'historical']) }}">Historical Datasets</a>
+    <a class="dataset-tab {{ ($activeTab ?? 'historical') === 'crime' ? 'active' : '' }}" href="{{ route('admin.datasets.index', array_merge(['tab' => 'crime'], request()->except('tab', 'page'))) }}">Crime Records</a>
+</nav>
+
+@if (($activeTab ?? 'historical') === 'crime')
+    @include('admin.datasets._crime-records')
+@else
 
 @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
 @if (!empty($dateRangeError))<div class="alert alert-danger">{{ $dateRangeError }}</div>@endif
@@ -22,15 +31,15 @@
 </section>
 
 <section class="admin-card dataset-card dataset-coverage-card">
-    <div class="dataset-section-heading"><div><h2>Historical Data Coverage</h2><p class="form-help">Research baseline and verified operational reporting are shown separately.</p></div></div>
+    <div class="dataset-section-heading"><h2>Historical Data Coverage</h2></div>
     @if (!empty($coverageSummary['retrieval_error']))
         <p class="dataset-coverage-status dataset-coverage-status-error">Historical coverage could not be loaded. Please try again.</p>
     @else
         <div class="dataset-coverage-grid">
-            <div><span>Existing baseline</span><strong>{{ $coverageSummary['baseline_label'] ?? 'Not registered' }}</strong><small>{{ ($coverageSummary['baseline_type'] ?? null) === 'research' ? 'Research evidence' : (($coverageSummary['baseline_type'] ?? null) === 'operational' ? 'Registered operational baseline' : 'No reliable metadata') }}</small></div>
-            <div><span>Verified operational coverage</span><strong>{{ ($coverageSummary['verified_cutoff'] ?? null) ? 'Through '.$coverageSummary['verified_cutoff'] : 'Unavailable' }}</strong><small>Not inferred from incident dates</small></div>
-            <div><span>Latest verified cutoff</span><strong>{{ $coverageSummary['verified_cutoff'] ?? 'Not established' }}</strong></div>
-            <div><span>Coverage status</span><strong class="dataset-coverage-state dataset-coverage-state-{{ $coverageSummary['status_key'] ?? 'unavailable' }}">{{ $coverageSummary['status_label'] ?? 'Unavailable' }}</strong></div>
+            <div><span>Existing Baseline</span><strong>{{ $coverageSummary['baseline_label'] ?? 'Not registered' }}</strong></div>
+            <div><span>Verified Operational Coverage</span><strong>{{ ($coverageSummary['verified_cutoff'] ?? null) ? 'Through '.$coverageSummary['verified_cutoff'] : 'Unavailable' }}</strong></div>
+            <div><span>Latest Verified Cutoff</span><strong>{{ $coverageSummary['verified_cutoff'] ?? 'Not established' }}</strong></div>
+            <div><span>Coverage Status</span><strong class="dataset-coverage-state dataset-coverage-state-{{ $coverageSummary['status_key'] ?? 'unavailable' }}">{{ $coverageSummary['status_label'] ?? 'Unavailable' }}</strong></div>
         </div>
         <p class="dataset-coverage-notice">Missing reporting months are not treated as zero incidents.</p>
         <details class="dataset-coverage-details">
@@ -56,7 +65,7 @@
 </section>
 
 <section class="admin-card dataset-card">
-    <div class="dataset-section-heading"><h2>Historical Datasets</h2><p class="form-help">Declared reporting coverage and observed incident-date coverage are displayed separately.</p></div>
+    <div class="dataset-section-heading"><h2>Historical Datasets</h2></div>
     <form class="dataset-filters dataset-filter-primary" method="GET" action="{{ route('admin.datasets.index') }}">
         <label for="datasetSearch">Search <input id="datasetSearch" type="search" name="search" value="{{ $search }}" placeholder="Filename or source..."></label>
         <label>Status<select name="status"><option value="all">All statuses</option>@foreach (['received', 'uploaded', 'validating', 'validation_failed', 'ready_for_import', 'approved', 'processing_completed', 'import_completed', 'rejected', 'discarded'] as $option)<option value="{{ $option }}" @selected($status === $option)>{{ str_replace('_', ' ', ucfirst($option)) }}</option>@endforeach</select></label>
@@ -68,7 +77,8 @@
     @if ($datasets->isEmpty())
         @if ($hasStagedDatasets)<div class="dataset-empty dataset-empty-filtered"><h2>No matching datasets</h2><p>No historical datasets match the current filters.</p><a class="btn btn-secondary" href="{{ route('admin.datasets.index') }}">Clear Filters</a></div>@else<div class="dataset-empty"><span class="dataset-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5v-9Z"/><path d="m4 7.5 8 3.5 8-3.5M12 11v9"/></svg></span><h2>No historical datasets</h2><p>Upload an XLSX or CSV file to begin a private dataset validation review.</p><a class="btn btn-secondary" href="{{ route('admin.datasets.create') }}">Upload Dataset</a></div>@endif
     @else
-        <div class="dataset-table-wrap"><table class="dataset-table"><thead><tr><th>Dataset</th><th>Coverage</th><th>Records</th><th>Areas</th><th>Status</th><th>Uploaded</th><th></th></tr></thead><tbody>@foreach ($datasets as $dataset)@php($validation = $dataset['validation'] ?? [])<tr><td><strong>{{ $dataset['original_filename'] }}</strong><span>{{ $dataset['source_organization'] }}</span></td><td><small>Declared: {{ $dataset['declared_coverage_start'] ?? 'Unavailable' }} – {{ $dataset['declared_coverage_end'] ?? 'Unavailable' }}</small><small>Observed: {{ $validation['historical_start'] ?? 'Unavailable' }} – {{ $validation['historical_end'] ?? 'Unavailable' }}</small></td><td>{{ number_format((int) ($validation['record_count'] ?? 0)) }}</td><td>{{ number_format((int) ($validation['geographic_area_count'] ?? 0)) }}</td><td><span class="dataset-status dataset-status-{{ $dataset['status'] ?? 'uploaded' }}">{{ str_replace('_', ' ', ucfirst($dataset['status'] ?? 'uploaded')) }}</span></td><td>{{ isset($dataset['uploaded_at']) ? \Illuminate\Support\Carbon::parse($dataset['uploaded_at'])->format('M j, Y g:i A') : 'Unavailable' }}</td><td><a class="text-link" href="{{ route('admin.datasets.show', $dataset['id']) }}">Review</a></td></tr>@endforeach</tbody></table></div>{{ $datasets->links() }}
+        <div class="dataset-table-wrap"><table class="dataset-table"><thead><tr><th>Dataset</th><th>Coverage</th><th>Records</th><th>Areas</th><th>Status</th><th>Uploaded</th><th></th></tr></thead><tbody>@foreach ($datasets as $dataset)@php($validation = $dataset['validation'] ?? []) @php($formatRange = static function ($start, $end) { $format = static fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value) : null; $from = $format($start); $to = $format($end); if (!$from && !$to) return 'Unavailable'; if (!$from) return 'Start unavailable – '.$to->format('M j, Y'); if (!$to) return $from->format('M j, Y').' – End unavailable'; return $from->isSameMonth($to) && $from->isSameYear($to) ? $from->format('M j').'–'.$to->format('j, Y') : $from->format('M j, Y').'–'.$to->format('M j, Y'); })<tr><td><strong>{{ $dataset['original_filename'] }}</strong><span>{{ $dataset['source_organization'] }}</span></td><td><small>Declared: {{ $formatRange($dataset['declared_coverage_start'] ?? null, $dataset['declared_coverage_end'] ?? null) }}</small><small>Observed: {{ $formatRange($validation['historical_start'] ?? null, $validation['historical_end'] ?? null) }}</small></td><td>{{ number_format((int) ($validation['record_count'] ?? 0)) }}</td><td>{{ number_format((int) ($validation['geographic_area_count'] ?? 0)) }}</td><td><span class="dataset-status dataset-status-{{ $dataset['status'] ?? 'uploaded' }}">{{ str_replace('_', ' ', ucfirst($dataset['status'] ?? 'uploaded')) }}</span></td><td>{{ isset($dataset['uploaded_at']) ? \Illuminate\Support\Carbon::parse($dataset['uploaded_at'])->format('M j, Y g:i A') : 'Unavailable' }}</td><td><a class="text-link" href="{{ route('admin.datasets.show', $dataset['id']) }}">Review</a></td></tr>@endforeach</tbody></table></div>{{ $datasets->links() }}
     @endif
 </section>
+@endif
 @endsection

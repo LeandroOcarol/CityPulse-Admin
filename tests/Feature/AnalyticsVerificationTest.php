@@ -120,6 +120,62 @@ class AnalyticsVerificationTest extends TestCase
         self::assertSame('PK', substr($excel->streamedContent(), 0, 2));
     }
 
+    public function test_report_preview_keeps_configuration_visible_when_data_retrieval_fails(): void
+    {
+        DB::shouldReceive('table')
+            ->once()
+            ->with('incidents')
+            ->andThrow(new \RuntimeException('isolated report database failure'));
+
+        $response = $this->withSession($this->adminSession())
+            ->get(route('admin.reports.index', [
+                'category' => 'incident_reports',
+                'period' => '30_days',
+                'visualization' => '1',
+            ]));
+
+        $response->assertOk()
+            ->assertSee('Report Configuration')
+            ->assertSee('Incident Reports')
+            ->assertSee('Include Charts')
+            ->assertSee('Report Preview')
+            ->assertSee('Report unavailable')
+            ->assertSee('Unable to retrieve report data. Please try again.')
+            ->assertSee('Retry')
+            ->assertDontSee('Total Incident Reports');
+    }
+
+    public function test_joined_incident_report_query_qualifies_date_filter_and_sorting(): void
+    {
+        $controller = app(\App\Http\Controllers\ReportController::class);
+        $categoriesMethod = new ReflectionMethod($controller, 'categories');
+        $categoriesMethod->setAccessible(true);
+        $dateMethod = new ReflectionMethod($controller, 'qualifiedDateColumn');
+        $dateMethod->setAccessible(true);
+
+        $categories = $categoriesMethod->invoke($controller);
+        $dateColumn = $dateMethod->invoke(
+            $controller,
+            'incident_reports',
+            $categories['incident_reports']
+        );
+
+        self::assertSame('incidents.created_at', $dateColumn);
+
+        $query = DB::table('incidents')
+            ->leftJoin('incident_types as it', 'it.type_id', '=', 'incidents.type_id')
+            ->whereBetween($dateColumn, ['2026-11-01 00:00:00+00', '2026-11-30 23:59:59+00'])
+            ->orderBy($dateColumn, 'desc')
+            ->forPage(2, 10);
+
+        $sql = $query->toSql();
+
+        self::assertSame(2, substr_count($sql, '"incidents"."created_at"'));
+        self::assertStringNotContainsString('where "created_at"', $sql);
+        self::assertStringContainsString('"incident_types" as "it"', $sql);
+        self::assertStringContainsString('offset 10', strtolower($sql));
+    }
+
     public function test_report_declares_all_six_categories(): void
     {
         $method = new ReflectionMethod(
@@ -176,7 +232,116 @@ class AnalyticsVerificationTest extends TestCase
             self::assertSame('Total Tourist Accounts', $summary->getCell('A6')->getValue());
             self::assertSame(1, $summary->getCell('B6')->getValue());
             self::assertSame('Active', $details->getCell('B2')->getValue());
-            self::assertSame('Registered At', $details->getCell('A1')->getValue());
+            self::assertSame('Tourist Name', $details->getCell('A1')->getValue());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_report_uses_authenticated_name_and_writes_incident_dates_as_excel_dates(): void
+    {
+        $query = Mockery::mock();
+        $query->shouldReceive('leftJoin')->once()->andReturnSelf();
+        $query->shouldReceive('whereBetween')->once()->andReturnSelf();
+        $query->shouldReceive('select')->once()->andReturnSelf();
+        $query->shouldReceive('orderBy')->once()->andReturnSelf();
+        $query->shouldReceive('get')->once()->andReturn(collect([
+            (object) [
+                'incident_type_name' => 'Robbery',
+                'status' => 'Approved',
+                'created_at' => '2026-11-10 08:00:00+00',
+                'reviewed_at' => '2026-11-10 09:00:00+00',
+            ],
+        ]));
+        DB::shouldReceive('table')->once()->with('incidents')->andReturn($query);
+
+        $controller = app(\App\Http\Controllers\ReportController::class);
+        $nameMethod = new ReflectionMethod($controller, 'administratorDisplayName');
+        $nameMethod->setAccessible(true);
+
+        $this->withSession([
+            ...$this->adminSession(),
+            'admin_user' => [
+                ...$this->adminSession()['admin_user'],
+                'first_name' => 'Ada',
+                'last_name' => 'Lovelace',
+            ],
+        ]);
+
+        self::assertSame('Ada Lovelace', $nameMethod->invoke($controller));
+
+        $response = $this->withSession([
+            ...$this->adminSession(),
+            'admin_user' => [
+                ...$this->adminSession()['admin_user'],
+                'first_name' => 'Ada',
+                'last_name' => 'Lovelace',
+            ],
+        ])->get(route('admin.reports.export.excel', $this->reportFilters()));
+
+        $path = tempnam(sys_get_temp_dir(), 'citypulse-incident-report-');
+        file_put_contents($path, $response->streamedContent());
+
+        try {
+            $workbook = IOFactory::load($path);
+            $summary = $workbook->getSheetByName('Report Summary');
+            $details = $workbook->getSheetByName('Report Details');
+
+            self::assertSame('Status Distribution', $summary->getCell('A12')->getValue());
+            self::assertSame('Status', $summary->getCell('A13')->getValue());
+            self::assertSame(0, $summary->getCell('B14')->getValue());
+            self::assertEqualsWithDelta(0, $summary->getCell('C14')->getValue(), 0.000001);
+            self::assertSame(1, $summary->getCell('B15')->getValue());
+            self::assertEqualsWithDelta(1, $summary->getCell('C15')->getValue(), 0.000001);
+            self::assertSame('0.00%', $summary->getCell('C14')->getStyle()->getNumberFormat()->getFormatCode());
+            self::assertNotEmpty($summary->getStyle('D14')->getConditionalStyles());
+            self::assertSame(
+                \PhpOffice\PhpSpreadsheet\Style\Conditional::CONDITION_DATABAR,
+                $summary->getStyle('D14')->getConditionalStyles()[0]->getConditionType()
+            );
+            self::assertSame('n', $details->getCell('C2')->getDataType());
+            self::assertSame('n', $details->getCell('D2')->getDataType());
+            self::assertStringContainsString('mmm d, yyyy', $details->getCell('C2')->getStyle()->getNumberFormat()->getFormatCode());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_historical_crime_summary_exports_aggregated_rows_only(): void
+    {
+        $query = Mockery::mock();
+        $query->shouldReceive('leftJoin')->twice()->andReturnSelf();
+        $query->shouldReceive('whereBetween')->once()->andReturnSelf();
+        $query->shouldReceive('select')->once()->andReturnSelf();
+        $query->shouldReceive('orderBy')->once()->andReturnSelf();
+        $query->shouldReceive('get')->once()->andReturn(collect([
+            (object) ['crime_type_name' => 'Robbery', 'zone_name' => 'Zone A'],
+            (object) ['crime_type_name' => 'Robbery', 'zone_name' => 'Zone B'],
+            (object) ['crime_type_name' => 'Theft', 'zone_name' => 'Zone A'],
+        ]));
+        DB::shouldReceive('table')->once()->with('crime_data')->andReturn($query);
+
+        $response = $this->withSession($this->adminSession())
+            ->get(route('admin.reports.export.excel', [
+                'category' => 'crime_records',
+                'start_date' => '2026-11-01',
+                'end_date' => '2026-11-30',
+                'visualization' => '1',
+            ]));
+
+        $path = tempnam(sys_get_temp_dir(), 'citypulse-crime-summary-');
+        file_put_contents($path, $response->streamedContent());
+
+        try {
+            $workbook = IOFactory::load($path);
+            $summary = $workbook->getSheetByName('Report Summary');
+            $details = $workbook->getSheetByName('Report Details');
+
+            self::assertSame(3, $summary->getCell('B6')->getValue());
+            self::assertSame('Crime Classification', $details->getCell('A1')->getValue());
+            self::assertSame(2, $details->getCell('B2')->getValue());
+            self::assertSame('Robbery', $details->getCell('A2')->getValue());
+            self::assertSame(3, $details->getHighestRow());
         } finally {
             @unlink($path);
         }
@@ -337,6 +502,7 @@ class AnalyticsVerificationTest extends TestCase
     private function mockIncidentReportQuery(): void
     {
         $query = Mockery::mock();
+        $query->shouldReceive('leftJoin')->once()->andReturnSelf();
         $query->shouldReceive('whereBetween')->once()->andReturnSelf();
         $query->shouldReceive('select')->once()->andReturnSelf();
         $query->shouldReceive('orderBy')->once()->andReturnSelf();

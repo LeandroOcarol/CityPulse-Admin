@@ -17,7 +17,7 @@ class PredictiveAnalyticsController extends Controller
         $this->forecastRegistry = $forecastRegistry ?? new ForecastRegistry();
     }
 
-    public function index()
+    public function index(Request $request)
     {
         if (!session()->has('admin_user')) {
             return redirect()->route('admin.login');
@@ -58,7 +58,7 @@ class PredictiveAnalyticsController extends Controller
         }
 
         $defaultDataset = array_key_first($datasets);
-        $requestedDataset = (string) request()->query('dataset', $defaultDataset ?? '');
+        $requestedDataset = (string) $request->query('dataset', $defaultDataset ?? '');
         $datasetError = null;
 
         if (! array_key_exists($requestedDataset, $datasets)) {
@@ -466,6 +466,30 @@ class PredictiveAnalyticsController extends Controller
                 <=> ($a['confidence'] ?? -1);
         });
 
+        $directorySearch = trim((string) $request->query('search', ''));
+        $directoryRisk = (string) $request->query('risk', 'all');
+        if (!in_array($directoryRisk, ['all', 'High', 'Medium', 'Low'], true)) {
+            $directoryRisk = 'all';
+        }
+
+        $filteredPredictions = array_values(array_filter(
+            $predictions,
+            static function (array $prediction) use ($directorySearch, $directoryRisk): bool {
+                $matchesSearch = $directorySearch === ''
+                    || str_contains(strtolower((string) ($prediction['barangay'] ?? '')), strtolower($directorySearch));
+                $matchesRisk = $directoryRisk === 'all'
+                    || ($prediction['risk_level'] ?? null) === $directoryRisk;
+
+                return $matchesSearch && $matchesRisk;
+            }
+        ));
+
+        $directoryFilteredTotal = count($filteredPredictions);
+        $directoryPerPage = 10;
+        $directoryTotalPages = max(1, (int) ceil($directoryFilteredTotal / $directoryPerPage));
+        $directoryPage = min($directoryTotalPages, max(1, (int) $request->query('page', 1)));
+        $predictions = array_slice($filteredPredictions, ($directoryPage - 1) * $directoryPerPage, $directoryPerPage);
+
         /*
         |--------------------------------------------------------------------------
         | 7. File Availability
@@ -519,6 +543,13 @@ class PredictiveAnalyticsController extends Controller
 
             'predictions' => $predictions,
             'predictedBarangays' => $predictedBarangays,
+            'directoryTotal' => $predictedBarangays,
+            'directoryFilteredTotal' => $directoryFilteredTotal,
+            'directoryPage' => $directoryPage,
+            'directoryPerPage' => $directoryPerPage,
+            'directoryTotalPages' => $directoryTotalPages,
+            'directorySearch' => $directorySearch,
+            'directoryRisk' => $directoryRisk,
             'predictionMonth' => $predictionMonth,
             'predictionSourceFile' => $predictionSourceFile,
             'riskDistribution' => $riskDistribution,
@@ -554,6 +585,9 @@ class PredictiveAnalyticsController extends Controller
             'predictiveReadiness' => $predictiveReadiness,
             'forecastHistory' => collect($datasets)->filter(fn (array $item): bool => str_starts_with((string) ($item['key'] ?? ''), 'monthly_'))->sortByDesc('generation_timestamp')->take(20)->values()->all(),
             'operationalReadiness' => $operationalReadiness,
+            'forecastStatus' => $selectedOperational['available']
+                ? 'Approved operational forecast'
+                : (($dataset['experimental'] ?? false) ? 'Experimental research forecast' : 'Historical research forecast'),
         ]);
     }
 
@@ -568,8 +602,10 @@ class PredictiveAnalyticsController extends Controller
         } catch (\Throwable $exception) {
             return back()->withErrors(['forecast' => $exception->getMessage()]);
         }
+        $forecastType = $mode === 'operational' ? 'operational' : 'research';
+
         return redirect()->route('admin.predictive-analytics.index', ['dataset' => 'monthly_'.$result['metadata']['target_month'].'_'.$result['run_id']])
-            ->with('status', 'Monthly research forecast generated for '.$result['metadata']['target_month'].'. It remains blocked from operational publication pending verified eligibility and Admin review.');
+            ->with('status', 'Monthly '.$forecastType.' forecast generated for '.$result['metadata']['target_month'].'. It remains unpublished pending the existing review and publication safeguards.');
     }
 
     public function reviewForecast(Request $request, string $key, ForecastPublicationService $publication)

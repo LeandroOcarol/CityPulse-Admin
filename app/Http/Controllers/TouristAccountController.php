@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Services\PersonalDataMasker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -225,6 +226,13 @@ class TouristAccountController extends Controller
 
         abort_if(!$tourist, 404);
 
+        $maskedPhoneNumber = PersonalDataMasker::phone(
+            $tourist->phone_number ?? null
+        );
+        $maskedEmail = PersonalDataMasker::email($tourist->email ?? null);
+
+        unset($tourist->phone_number, $tourist->email);
+
         /*
         |--------------------------------------------------------------------------
         | COMBINED TOURIST ACTIVITY STATISTICS
@@ -295,6 +303,8 @@ class TouristAccountController extends Controller
                 'completedTrips' => $completedTrips,
                 'reviewCount' => $reviewCount,
                 'incidentCount' => $incidentCount,
+                'maskedPhoneNumber' => $maskedPhoneNumber,
+                'maskedEmail' => $maskedEmail,
             ]
         );
     }

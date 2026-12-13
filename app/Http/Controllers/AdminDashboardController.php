@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\DashboardActivityService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class AdminDashboardController extends Controller
 {
-    public function index()
+    public function index(DashboardActivityService $activityService)
     {
         if (!session()->has('admin_user')) {
             return redirect()->route('admin.login');
         }
 
         $dashboardError = false;
+
+        $incidentSourceAvailable = true;
 
         try {
             $dashboardCounts = DB::query()
@@ -27,7 +31,7 @@ class AdminDashboardController extends Controller
                 ->selectSub(DB::table('crime_data')->selectRaw('COUNT(*)'), 'total_crime_records')
                 ->selectSub(DB::table('geofence_zones')->selectRaw('COUNT(*)'), 'total_geofence_zones')
                 ->selectSub(DB::table('safety_alerts')->selectRaw('COUNT(*)'), 'total_safety_alerts')
-                ->selectSub(DB::table('trip_history')->where('status', 'completed')->selectRaw('COUNT(*)'), 'completed_trips')
+                ->selectSub(DB::table('trip_history')->where('status', 'Completed')->selectRaw('COUNT(*)'), 'completed_trips')
                 ->first();
 
             $totalTourists = (int) $dashboardCounts->total_tourists;
@@ -37,13 +41,9 @@ class AdminDashboardController extends Controller
             $totalGeofenceZones = (int) $dashboardCounts->total_geofence_zones;
             $totalSafetyAlerts = (int) $dashboardCounts->total_safety_alerts;
             $completedTrips = (int) $dashboardCounts->completed_trips;
-            $recentIncidents = DB::table('incidents')->select(['title', 'description', 'status', 'created_at'])->orderByDesc('created_at')->limit(5)->get();
-            $recentTourists = DB::table('profiles')->where('role', 'tourist')->select(['first_name', 'last_name', 'profile_image_url', 'created_at'])->orderByDesc('created_at')->limit(5)->get();
         } catch (\Throwable $exception) {
             report($exception);
             $dashboardError = true;
-            $recentIncidents = collect();
-            $recentTourists = collect();
             foreach ([
                 'totalTourists', 'totalSpots', 'totalIncidents', 'totalCrimeRecords',
                 'totalGeofenceZones', 'totalSafetyAlerts', 'completedTrips',
@@ -51,6 +51,31 @@ class AdminDashboardController extends Controller
                 $$metric = null;
             }
         }
+
+        try {
+            $recentIncidents = DB::table('incidents as i')
+                ->leftJoin('incident_types as it', 'it.type_id', '=', 'i.type_id')
+                ->select(['i.status', 'i.created_at', 'it.report_category', 'it.incident_name'])
+                ->orderByDesc('i.created_at')
+                ->limit(10)
+                ->get()
+                ->map(function (object $incident): object {
+                    $incident->display_date = $this->formatDate($incident->created_at ?? null);
+                    $incidentName = trim((string) ($incident->incident_name ?? ''));
+                    $incident->incident_category = $incidentName !== ''
+                        && !in_array(strtolower($incidentName), ['official', 'community'], true)
+                        ? $incidentName
+                        : 'Incident Report';
+
+                    return $incident;
+                });
+        } catch (\Throwable $exception) {
+            report($exception);
+            $incidentSourceAvailable = false;
+            $recentIncidents = collect();
+        }
+
+        $activity = $activityService->recent();
 
         return view('admin.dashboard', compact(
             'totalTourists',
@@ -61,8 +86,26 @@ class AdminDashboardController extends Controller
             'totalSafetyAlerts',
             'completedTrips',
             'recentIncidents',
-            'recentTourists',
-            'dashboardError'
-        ));
+            'dashboardError',
+            'incidentSourceAvailable'
+        ) + [
+            'recentActivities' => $activity['items'],
+            'activitySourcesAvailable' => $activity['available'],
+        ]);
+    }
+
+    private function formatDate(mixed $value): string
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return 'Unavailable';
+        }
+
+        try {
+            return Carbon::parse($value)
+                ->setTimezone(config('app.timezone'))
+                ->format('M d, Y');
+        } catch (\Throwable) {
+            return 'Unavailable';
+        }
     }
 }

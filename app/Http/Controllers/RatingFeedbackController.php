@@ -182,14 +182,6 @@ class RatingFeedbackController extends Controller
                 'r.user_id'
             )
             ->leftJoin(
-                config('database.default') === 'pgsql_runtime'
-                    ? 'incident_contract.laravel_tourist_directory as au'
-                    : 'auth.users as au',
-                'au.id',
-                '=',
-                'r.user_id'
-            )
-            ->leftJoin(
                 'tourist_spots as ts',
                 'ts.tourist_id',
                 '=',
@@ -204,8 +196,6 @@ class RatingFeedbackController extends Controller
                 'r.created_at',
                 'p.first_name',
                 'p.last_name',
-                'p.phone_number',
-                'au.email',
                 'ts.name as tourist_spot',
                 'ts.category as tourist_spot_category',
                 'ts.address as tourist_spot_address'

@@ -89,7 +89,12 @@
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 16px;
-        margin-bottom: 22px;
+        margin-bottom: 0;
+    }
+
+    .predictive-page-stack {
+        display: grid;
+        gap: 22px;
     }
 
     .predictive-summary-card {
@@ -97,12 +102,13 @@
         border: 1px solid #e1e8e3;
         border-left: 4px solid #198b46;
         border-radius: 11px;
-        padding: 22px 20px;
-        min-height: 118px;
+    padding: 16px 18px;
+    min-height: 104px;
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        gap: 13px;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 8px;
     }
 
     .predictive-model-details {
@@ -131,6 +137,8 @@
     }
 
     .predictive-summary-card span {
+    align-self: flex-start;
+    min-width: 0;
         color: #66796b;
         font-size: 11px;
         font-weight: 700;
@@ -139,9 +147,15 @@
     }
 
     .predictive-summary-card strong {
+    align-self: flex-end;
+    min-width: 0;
         font-size: 30px;
         font-weight: 700;
         color: #178542;
+    line-height: 1;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
     }
 
     .predictive-summary-card.high strong {
@@ -156,15 +170,10 @@
         color: #198b46;
     }
 
-    .predictive-summary-card small {
-        color: #819084;
-        font-size: 11px;
-    }
-
     .predictive-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 18px;
+        gap: 22px;
     }
 
     .predictive-card {
@@ -181,6 +190,10 @@
     }
 
     .predictive-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
         padding: 18px 20px;
         border-bottom: 1px solid #edf0ee;
     }
@@ -219,7 +232,8 @@
     }
 
     .predictive-dataset-form select {
-        min-width: min(100%, 280px);
+        width: 100%;
+        min-width: 0;
         max-width: 100%;
         padding: 11px 13px;
         border: 1px solid #dce7df;
@@ -230,6 +244,7 @@
     }
 
     .predictive-dataset-button {
+        appearance: none;
         min-height: 42px;
         padding: 0 16px;
         border: 1px solid #198b46;
@@ -239,11 +254,80 @@
         font: inherit;
         font-size: 13px;
         font-weight: 700;
+        line-height: 1.2;
+        text-align: center;
         cursor: pointer;
+        box-shadow: none;
     }
 
     .predictive-dataset-button:hover {
         background: #13733a;
+    }
+
+    .predictive-forecast-selection {
+        display: grid;
+        gap: 18px;
+    }
+
+    .predictive-forecast-selection .predictive-dataset-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+    }
+
+    .predictive-forecast-selection .predictive-dataset-form label {
+        min-width: 0;
+    }
+
+    .predictive-generation-section {
+        margin-top: 22px;
+        padding-top: 20px;
+        border-top: 1px solid #edf0ee;
+    }
+
+    .predictive-generation-section h3 {
+        margin: 0 0 8px;
+        color: #1b3024;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    .predictive-generation-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 24px;
+    }
+
+    .predictive-generation-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 14px;
+    }
+
+    .predictive-generation-form {
+        flex: 0 0 auto;
+    }
+
+    .predictive-readiness-note {
+        margin: 0;
+        padding: 0;
+        color: #795219;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .predictive-readiness-note.ready {
+        color: #22663b;
+    }
+
+    .predictive-generation-form button:disabled {
+        border-color: #cbd5ce;
+        background: #dfe6e1;
+        color: #718075;
+        cursor: not-allowed;
+        opacity: 1;
+        box-shadow: none;
     }
 
     @media (max-width: 640px) {
@@ -259,6 +343,24 @@
         .predictive-dataset-form label,
         .predictive-dataset-form select,
         .predictive-dataset-button {
+            width: 100%;
+        }
+
+        .predictive-forecast-selection .predictive-dataset-form {
+            grid-template-columns: 1fr;
+        }
+
+        .predictive-generation-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .predictive-generation-footer {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .predictive-generation-form,
+        .predictive-generation-form button {
             width: 100%;
         }
     }
@@ -278,20 +380,6 @@
     .predictive-status-grid .predictive-info-row {
         min-height: 46px;
         padding: 10px 0;
-    }
-
-    .predictive-readiness-note {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        margin-top: 16px;
-        padding: 12px 14px;
-        border: 1px solid #f0d9a8;
-        border-radius: 8px;
-        background: #fff9eb;
-        color: #795219;
-        font-size: 12px;
-        line-height: 1.6;
     }
 
     .predictive-notice {
@@ -426,8 +514,7 @@
 
     .predictive-table-wrapper {
         width: 100%;
-        max-height: 420px;
-        overflow-y: auto;
+    overflow-y: visible;
         overflow-x: auto;
         border: 1px solid #e2ebe5;
         border-radius: 9px;
@@ -530,6 +617,40 @@
         margin-top: 12px;
     }
 
+.predictive-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 14px;
+    color: #728075;
+    font-size: 12px;
+}
+
+.predictive-page-button,
+.predictive-outline-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 13px;
+    border: 1px solid #198b46;
+    border-radius: 8px;
+    background: #fff;
+    color: #198b46;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.predictive-page-button.disabled {
+    pointer-events: none;
+    border-color: #dce7df;
+    color: #9aa89d;
+    background: #f7faf8;
+}
+
     .predictive-scroll-hint {
         margin: 0 0 10px;
         color: #718075;
@@ -613,11 +734,5 @@
             width: 100%;
         }
 
-        .predictive-summary-card {
-            min-height: 105px;
-        }
-
-        .predictive-table-wrapper {
-            max-height: 380px;
-        }
+        .predictive-summary-card { min-height: 100px; }
     }

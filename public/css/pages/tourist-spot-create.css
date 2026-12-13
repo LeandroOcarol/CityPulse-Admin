@@ -12,8 +12,7 @@
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
-    overflow-x: auto;
-    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 
@@ -307,7 +306,7 @@
 }
 
 .spot-form-group textarea {
-    min-height: 112px;
+    min-height: 96px;
 
     padding: 11px 13px;
 
@@ -358,6 +357,10 @@
     border: 1px solid var(--border-gray);
     border-radius: 9px;
 }
+
+.required-mark { color: var(--danger-red); }
+.spot-photo-selection { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--secondary-text); font-size: 12px; overflow-wrap: anywhere; }
+.spot-photo-clear { min-height: 30px; padding: 0 10px; border: 1px solid var(--border-gray); border-radius: 7px; background: var(--white); color: var(--primary-text); font: inherit; cursor: pointer; }
 
 
 /* Bottom Actions */

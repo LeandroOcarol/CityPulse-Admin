@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/css/pages/login.css">
 </head>
 
-<body class="login-page">
+<body class="login-page admin-login-page">
 
     <main class="login-wrapper">
 
@@ -28,25 +28,18 @@
             <div class="login-brand">
 
                 <div class="login-logo-box">
-                    <div class="login-logo">
-                        C
-                    </div>
+                    <img
+                        class="admin-login-logo"
+                        src="{{ asset('images/citypulse-logo-symbol.png') }}"
+                        alt="CityPulse logo"
+                    >
                 </div>
 
                 <h1>CityPulse</h1>
 
-                <div class="login-subtitle">
-                    Administrator Dashboard
-                </div>
-
-                <div class="login-helper">
-                    Smart Tourism & Safety Management
-                </div>
+                <div class="login-subtitle">Admin Portal</div>
 
             </div>
-
-            <div class="login-divider"></div>
-
 
             <!-- ERROR MESSAGE -->
 
@@ -62,6 +55,7 @@
             <!-- LOGIN FORM -->
 
             <form
+                id="adminLoginForm"
                 method="POST"
                 action="{{ route('admin.login.submit') }}"
             >
@@ -86,7 +80,7 @@
                         name="email"
                         class="form-control"
                         value="{{ old('email') }}"
-                        placeholder="Enter administrator email"
+                        placeholder="Enter email address"
                         autocomplete="email"
                         required
                         autofocus
@@ -125,7 +119,10 @@
                             aria-label="Show password"
                             title="Show password"
                         >
-                            Show
+                            <svg class="password-toggle-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                                <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path>
+                                <circle cx="12" cy="12" r="2.5"></circle>
+                            </svg>
                         </button>
 
                     </div>
@@ -147,23 +144,14 @@
 
             <!-- SECURITY NOTICE -->
 
-            <div class="security-note">
-                Authorized CityPulse administrators only.
-            </div>
-
-
-            <!-- FOOTER -->
-
-            <div class="login-footer">
-                CityPulse Administration Management System
-            </div>
+            <div class="security-note">Authorized administrators only.</div>
 
         </section>
 
     </main>
 
 
-    <!-- SHOW / HIDE PASSWORD -->
+    <!-- Admin login presentation behavior -->
 
     <script>
         const passwordInput =
@@ -171,6 +159,12 @@
 
         const togglePassword =
             document.getElementById('togglePassword');
+
+        const loginForm =
+            document.getElementById('adminLoginForm');
+
+        const loginButton =
+            loginForm.querySelector('.login-button');
 
         togglePassword.addEventListener('click', function () {
 
@@ -180,8 +174,9 @@
             passwordInput.type =
                 isHidden ? 'text' : 'password';
 
-            togglePassword.textContent =
-                isHidden ? 'Hide' : 'Show';
+            togglePassword.innerHTML = isHidden
+                ? '<svg class="password-toggle-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m3 3 18 18"></path><path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.7 17.7 0 0 1-3.1 3.8M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.5 6 9.5 6c1.2 0 2.3-.2 3.3-.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>'
+                : '<svg class="password-toggle-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>';
 
             togglePassword.setAttribute(
                 'aria-label',
@@ -197,6 +192,16 @@
                     : 'Show password'
             );
 
+        });
+
+        loginForm.addEventListener('submit', function () {
+            if (!loginForm.checkValidity() || loginButton.disabled) {
+                return;
+            }
+
+            loginButton.disabled = true;
+            loginButton.setAttribute('aria-busy', 'true');
+            loginButton.textContent = 'Signing in…';
         });
     </script>
 

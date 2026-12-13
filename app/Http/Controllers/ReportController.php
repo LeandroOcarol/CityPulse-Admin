@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\DatasetManagementService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -11,7 +12,11 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Conditional;
+use PhpOffice\PhpSpreadsheet\Style\ConditionalFormatting\ConditionalDataBar;
+use PhpOffice\PhpSpreadsheet\Style\ConditionalFormatting\ConditionalFormatValueObject;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -29,12 +34,15 @@ class ReportController extends Controller
                 'table' => 'profiles',
                 'date' => 'created_at',
                 'headers' => [
-                    'Registered At',
+                    'Tourist Name',
                     'Account Status',
+                    'Registration Date',
                 ],
                 'columns' => [
-                    'created_at',
+                    'first_name',
+                    'last_name',
                     'is_active',
+                    'created_at',
                 ],
             ],
 
@@ -48,14 +56,12 @@ class ReportController extends Controller
                     'Category',
                     'Address',
                     'Status',
-                    'Added At',
                 ],
                 'columns' => [
                     'name',
                     'category',
                     'address',
                     'is_active',
-                    'created_at',
                 ],
             ],
 
@@ -65,13 +71,13 @@ class ReportController extends Controller
                 'table' => 'incidents',
                 'date' => 'created_at',
                 'headers' => [
-                    'Incident Type ID',
+                    'Incident Type',
                     'Status',
                     'Submitted At',
                     'Reviewed At',
                 ],
                 'columns' => [
-                    'type_id',
+                    'incident_type_name',
                     'status',
                     'created_at',
                     'reviewed_at',
@@ -79,22 +85,21 @@ class ReportController extends Controller
             ],
 
             'crime_records' => [
-                'title' => 'Crime Records',
+                'title' => 'Historical Crime Summary',
                 'description' => 'Historical crime data and severity information.',
                 'table' => 'crime_data',
                 'date' => 'crime_date',
                 'headers' => [
-                    'Crime Date',
-                    'Crime Type ID',
-                    'Severity',
-                    'Incident Count',
-                    'Source',
+                    'Crime Classification',
+                    'Total Records',
+                    'Percentage',
                 ],
                 'columns' => [
-                    'crime_date',
-                    'type_id',
+                    'crime_type_name',
                     'severity',
+                    'zone_name',
                     'crime_count',
+                    'crime_date',
                     'source',
                 ],
             ],
@@ -106,19 +111,15 @@ class ReportController extends Controller
                 'date' => 'created_at',
                 'headers' => [
                     'Title',
-                    'Alert Level',
-                    'Effective Status',
-                    'Created At',
-                    'Starts At',
-                    'Ends At',
+                    'Severity',
+                    'Status',
+                    'Issued At',
                 ],
                 'columns' => [
                     'title',
                     'alert_level',
                     'effective_status',
                     'created_at',
-                    'starts_at',
-                    'ends_at',
                 ],
             ],
 
@@ -145,6 +146,19 @@ class ReportController extends Controller
         ];
     }
 
+    private function qualifiedDateColumn(string $category, array $config): string
+    {
+        return match ($category) {
+            'incident_reports' => 'incidents.created_at',
+            'crime_records' => 'crime_data.crime_date',
+            'tourist_spots' => 'tourist_spots.created_at',
+            'tourist_accounts' => 'profiles.created_at',
+            'safety_alerts' => 'safety_alerts.created_at',
+            'trip_history' => 'trip_history.started_at',
+            default => $config['table'] . '.' . $config['date'],
+        };
+    }
+
     private function authorized(): bool
     {
         $admin = session('admin_user', []);
@@ -154,6 +168,29 @@ class ReportController extends Controller
             && Str::isUuid((string) data_get($admin, 'id', ''))
             && is_numeric($expiresAt)
             && (int) $expiresAt > now()->timestamp;
+    }
+
+    private function administratorDisplayName(): ?string
+    {
+        $admin = session('admin_user', []);
+        $name = trim(implode(' ', array_filter([
+            data_get($admin, 'first_name'),
+            data_get($admin, 'last_name'),
+        ], fn ($part) => is_string($part) && trim($part) !== '')));
+
+        if ($name !== '') {
+            return $name;
+        }
+
+        foreach (['name', 'display_name'] as $key) {
+            $fallback = trim((string) data_get($admin, $key, ''));
+
+            if ($fallback !== '') {
+                return $fallback;
+            }
+        }
+
+        return null;
     }
 
     private function isActive($value): bool
@@ -183,7 +220,7 @@ class ReportController extends Controller
             self::DATABASE_TIMEZONE
         )
             ->setTimezone(self::REPORT_TIMEZONE)
-            ->format('M d, Y h:i A') . ' PST';
+            ->format('M d, Y h:i A') . ' PHT';
     }
 
     /**
@@ -255,7 +292,48 @@ class ReportController extends Controller
         return 'Active';
     }
 
-    private function prepareReport(Request $request): array
+    private function formatReportRow(object $record, string $category, Carbon $reportNow): array
+    {
+        return match ($category) {
+            'tourist_accounts' => [
+                trim((string) ($record->first_name ?? '') . ' ' . (string) ($record->last_name ?? '')) ?: 'Unavailable',
+                $this->isActive($record->is_active ?? false) ? 'Active' : 'Inactive',
+                $this->formatReportTimestamp($record->created_at ?? null),
+            ],
+            'tourist_spots' => [
+                (string) ($record->name ?? 'Unavailable'),
+                (string) ($record->category ?? 'Unavailable'),
+                (string) ($record->address ?? 'Unavailable'),
+                $this->isActive($record->is_active ?? false) ? 'Active' : 'Inactive',
+            ],
+            'incident_reports' => [
+                (string) ($record->incident_type_name ?? 'Unmapped incident type'),
+                (string) ($record->status ?? 'Unavailable'),
+                $this->formatReportTimestamp($record->created_at ?? null),
+                $this->formatReportTimestamp($record->reviewed_at ?? null),
+            ],
+            'crime_records' => [
+                (string) ($record->crime_type_name ?? 'Unmapped crime type'),
+                (string) ($record->severity ?? 'Unavailable'),
+                (string) ($record->zone_name ?? 'Unassigned'),
+                (string) ($record->crime_count ?? '0'),
+                $this->formatCrimeDate($record->crime_date ?? null),
+                (string) ($record->source ?? 'Unavailable'),
+            ],
+            'safety_alerts' => [
+                (string) ($record->title ?? 'Unavailable'),
+                (string) ($record->alert_level ?? 'Unavailable'),
+                $this->effectiveAlertStatus($record, $reportNow),
+                $this->formatReportTimestamp($record->created_at ?? null),
+            ],
+            default => array_map(
+                fn ($column) => $this->formatReportValue($column, $record->{$column} ?? null),
+                $this->categories()[$category]['columns']
+            ),
+        };
+    }
+
+    private function prepareReport(Request $request, bool $paginate = false): array
     {
         $categories = $this->categories();
 
@@ -271,6 +349,7 @@ class ReportController extends Controller
                     '30_days',
                     'quarterly',
                     'annual',
+                    'custom',
                 ]),
             ],
             'start_date' => [
@@ -322,6 +401,12 @@ class ReportController extends Controller
         // Philippine calendar dates.
         $today = Carbon::today(self::REPORT_TIMEZONE);
 
+        if ($period === 'custom' && ($startDate === null || $endDate === null)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'start_date' => 'Enter both a start date and an end date for a custom range.',
+            ]);
+        }
+
         if ($startDate !== null && $endDate !== null) {
             $from = Carbon::parse(
                 $startDate,
@@ -353,6 +438,8 @@ class ReportController extends Controller
                 'annual' => $today->copy()
                     ->startOfYear()
                     ->startOfDay(),
+
+                'custom' => $today->copy()->startOfDay(),
             };
 
             $periodLabel = match ($period) {
@@ -360,10 +447,18 @@ class ReportController extends Controller
                 '30_days' => 'Past 30 Days',
                 'quarterly' => 'Current Quarter to Date',
                 'annual' => 'Current Year to Date',
+                'custom' => 'Custom Date Range',
             };
         }
 
         $config = $categories[$category];
+        $dateColumn = $this->qualifiedDateColumn($category, $config);
+        $orderColumn = $category === 'tourist_spots'
+            ? 'tourist_spots.name'
+            : $dateColumn;
+        $orderDirection = $category === 'tourist_spots'
+            ? 'asc'
+            : 'desc';
 
         /*
          * Crime dates are calendar dates.
@@ -375,7 +470,7 @@ class ReportController extends Controller
          */
         if ($category === 'crime_records') {
             $query = DB::table($config['table'])
-                ->whereBetween('crime_date', [
+                ->whereBetween($dateColumn, [
                     $from->format('Y-m-d'),
                     $to->format('Y-m-d'),
                 ]);
@@ -389,7 +484,7 @@ class ReportController extends Controller
                 ->format('Y-m-d H:i:sP');
 
             $query = DB::table($config['table'])
-                ->whereBetween($config['date'], [
+                ->whereBetween($dateColumn, [
                     $utcFrom,
                     $utcTo,
                 ]);
@@ -399,14 +494,65 @@ class ReportController extends Controller
             $query->where('role', 'tourist');
         }
 
+        if ($category === 'incident_reports') {
+            $query->leftJoin('incident_types as it', 'it.type_id', '=', 'incidents.type_id');
+        }
+
+        if ($category === 'crime_records') {
+            $query->leftJoin('incident_types as it', 'it.type_id', '=', 'crime_data.type_id')
+                ->leftJoin('geofence_zones as gz', 'gz.zone_id', '=', 'crime_data.zone_id');
+        }
+
         $selectColumns = $category === 'safety_alerts'
             ? ['title', 'alert_level', 'is_active', 'created_at', 'starts_at', 'ends_at']
             : $config['columns'];
 
-        $records = $query
+        if ($category === 'incident_reports') {
+            $selectColumns = [
+                'incidents.status',
+                'incidents.created_at',
+                'incidents.reviewed_at',
+                'it.incident_name as incident_type_name',
+            ];
+        }
+
+        if ($category === 'crime_records') {
+            $selectColumns = [
+                'crime_data.severity',
+                'crime_data.crime_count',
+                'crime_data.crime_date',
+                'crime_data.source',
+                'it.incident_name as crime_type_name',
+                'gz.zone_name',
+            ];
+        }
+
+        $summaryRecords = $query
             ->select($selectColumns)
-            ->orderBy($config['date'], 'desc')
+            ->orderBy($orderColumn, $orderDirection)
             ->get();
+
+        $page = max(1, (int) $request->input('page', 1));
+        $crimeRows = $category === 'crime_records'
+            ? $this->buildCrimeRows($summaryRecords)
+            : [];
+        $recordCount = $category === 'crime_records'
+            ? count($crimeRows)
+            : $summaryRecords->count();
+
+        if ($category === 'crime_records') {
+            $records = collect($paginate
+                ? array_slice($crimeRows, ($page - 1) * 10, 10)
+                : $crimeRows);
+        } else {
+            $records = $paginate
+                ? $query
+                    ->select($selectColumns)
+                    ->orderBy($orderColumn, $orderDirection)
+                    ->forPage($page, 10)
+                    ->get()
+                : $summaryRecords;
+        }
 
         /*
          * All formatted rows are shared by:
@@ -416,32 +562,29 @@ class ReportController extends Controller
          */
         $reportNow = now()->utc();
 
-        $rows = $records->map(
-            function ($record) use ($config, $category, $reportNow) {
-                $row = [];
-
-                foreach ($config['columns'] as $column) {
-                    if ($category === 'safety_alerts' && $column === 'effective_status') {
-                        $value = $this->effectiveAlertStatus($record, $reportNow);
-                    } else {
-                        $value = $record->{$column} ?? null;
-                    }
-
-                    $row[] = $this->formatReportValue(
-                        $column,
-                        $value
-                    );
-                }
-
-                return $row;
-            }
-        )->all();
+        $rows = $category === 'crime_records'
+            ? $records->map(fn ($record) => [
+                $record['classification'],
+                $record['total'],
+                number_format($record['percentage'], 2) . '%',
+            ])->all()
+            : $records
+                ->map(fn ($record) => $this->formatReportRow($record, $category, $reportNow))
+                ->all();
 
         $summary = $this->buildSummary(
             $category,
-            $records,
+            $summaryRecords,
             $reportNow
         );
+        $visualizationData = $this->buildVisualization(
+            $category,
+            $summary,
+            $crimeRows
+        );
+        $coverageNote = $category === 'crime_records'
+            ? $this->historicalCrimeCoverageNote($to, $summaryRecords->isNotEmpty())
+            : null;
 
         return [
             'reportCategories' => collect($categories)
@@ -464,15 +607,34 @@ class ReportController extends Controller
             'toDisplay' => $to->format('M d, Y'),
 
             'reportTimezone' => self::REPORT_TIMEZONE,
+            'generatedAt' => now(self::REPORT_TIMEZONE)->format('M d, Y h:i A') . ' PHT',
+            'generatedBy' => $this->administratorDisplayName(),
 
             'visualization' => $visualization,
+            'visualizationTitle' => $visualizationData['title'],
+            'visualizationMode' => $visualizationData['mode'],
+            'visualizationItems' => $visualizationData['items'],
+            'visualizationTotal' => $visualizationData['total'],
+            'visualizationCenterLabel' => $visualizationData['centerLabel'],
 
             'summary' => $summary,
 
             'headers' => $config['headers'],
             'rows' => $rows,
 
-            'recordCount' => count($rows),
+            'recordCount' => $recordCount,
+            'page' => $page,
+            'perPage' => 10,
+            'totalPages' => max(1, (int) ceil($recordCount / 10)),
+            'reportUnavailable' => false,
+            'exportRecords' => $category === 'crime_records'
+                ? []
+                : $summaryRecords->all(),
+            'aggregatedRows' => $crimeRows,
+            'coverageNote' => $coverageNote,
+            'coverageUnverified' => $category === 'crime_records'
+                && $coverageNote !== null
+                && $recordCount === 0,
         ];
     }
 
@@ -489,112 +651,205 @@ class ReportController extends Controller
         ];
 
         return match ($category) {
-            'tourist_accounts' => [
-                $metric(
-                    'Total Tourist Accounts',
-                    $total
-                ),
-                $metric(
-                    'Active Tourist Accounts',
-                    $records->filter(
-                        fn ($r) => $this->isActive($r->is_active)
-                    )->count()
-                ),
-            ],
-
-            'tourist_spots' => [
-                $metric(
-                    'Total Tourist Spots Added',
-                    $total
-                ),
-                $metric(
-                    'Currently Active Spots',
-                    $records->filter(
-                        fn ($r) => $this->isActive($r->is_active)
-                    )->count()
-                ),
-            ],
-
-            'incident_reports' => [
-                $metric(
-                    'Total Incident Reports',
-                    $total
-                ),
-                $metric(
-                    'Pending',
-                    $records->where('status', 'Pending')->count()
-                ),
-                $metric(
-                    'Approved',
-                    $records->where('status', 'Approved')->count()
-                ),
-                $metric(
-                    'Rejected',
-                    $records->where('status', 'Rejected')->count()
-                ),
-            ],
-
+            'tourist_accounts' => array_merge(
+                [$metric('Total Tourist Accounts', $total)],
+                $this->statusMetrics(
+                    $records->map(fn ($r) => $this->isActive($r->is_active) ? 'Active' : 'Inactive')->all(),
+                    ['Active', 'Inactive']
+                )
+            ),
+            'tourist_spots' => array_merge(
+                [$metric('Total Tourist Spots Added', $total)],
+                $this->statusMetrics(
+                    $records->map(fn ($r) => $this->isActive($r->is_active) ? 'Active' : 'Inactive')->all(),
+                    ['Active', 'Inactive']
+                )
+            ),
+            'incident_reports' => array_merge(
+                [$metric('Total Incident Reports', $total)],
+                $this->statusMetrics(
+                    $records->map(fn ($r) => trim((string) ($r->status ?? 'Unavailable')) ?: 'Unavailable')->all(),
+                    ['Pending', 'Approved', 'Rejected']
+                )
+            ),
             'crime_records' => [
-                $metric(
-                    'Crime Record Entries',
-                    $total
-                ),
-                $metric(
-                    'Reported Crime Count',
-                    $records->sum('crime_count')
-                ),
-                $metric(
-                    'High Severity Records',
-                    $records->where('severity', 'High')->count()
-                ),
+                $metric('Total Crime Records', $total),
+                $metric('Crime Classifications', $records->map(fn ($r) => $this->crimeClassification($r))->unique()->count()),
+                $metric('Geographic Areas', $records->map(fn ($r) => trim((string) ($r->zone_name ?? '')) ?: 'Unassigned')->unique()->count()),
             ],
-
-            'safety_alerts' => [
-                $metric(
-                    'Total Safety Alerts',
-                    $total
-                ),
-                $metric(
-                    'Active Alerts',
-                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
-                        $r,
-                        $reportNow ?? now()->utc()
-                    ) === 'Active')->count()
-                ),
-                $metric(
-                    'Scheduled Alerts',
-                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
-                        $r,
-                        $reportNow ?? now()->utc()
-                    ) === 'Scheduled')->count()
-                ),
-                $metric(
-                    'Expired Alerts',
-                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
-                        $r,
-                        $reportNow ?? now()->utc()
-                    ) === 'Expired')->count()
-                ),
-                $metric(
-                    'Inactive Alerts',
-                    $records->filter(fn ($r) => $this->effectiveAlertStatus(
-                        $r,
-                        $reportNow ?? now()->utc()
-                    ) === 'Inactive')->count()
-                ),
-            ],
-
-            'trip_history' => [
-                $metric(
-                    'Total Trips Started',
-                    $total
-                ),
-                $metric(
-                    'Completed Trips',
-                    $records->where('status', 'Completed')->count()
-                ),
-            ],
+            'safety_alerts' => array_merge(
+                [$metric('Total Safety Alerts', $total)],
+                $this->statusMetrics(
+                    $records->map(fn ($r) => $this->effectiveAlertStatus($r, $reportNow ?? now()->utc()))->all(),
+                    ['Active', 'Scheduled', 'Expired', 'Inactive']
+                )
+            ),
+            'trip_history' => array_merge(
+                [$metric('Total Trips Started', $total)],
+                $this->statusMetrics(
+                    $records->map(fn ($r) => trim((string) ($r->status ?? 'Unavailable')) ?: 'Unavailable')->all(),
+                    ['Completed']
+                )
+            ),
         };
+    }
+
+    private function statusMetrics(array $statuses, array $preferred): array
+    {
+        $counts = collect($statuses)->countBy();
+        $labels = array_values(array_unique(array_merge(
+            $preferred,
+            $counts->keys()->sort()->values()->all()
+        )));
+
+        return array_map(
+            fn ($label) => [
+                'label' => $label,
+                'value' => (int) $counts->get($label, 0),
+            ],
+            $labels
+        );
+    }
+
+    private function crimeClassification(object $record): string
+    {
+        return trim((string) ($record->crime_type_name ?? '')) ?: 'Unclassified';
+    }
+
+    private function buildCrimeRows($records): array
+    {
+        $total = $records->count();
+
+        return $records
+            ->groupBy(fn ($record) => $this->crimeClassification($record))
+            ->map(fn ($group, $classification) => [
+                'classification' => $classification,
+                'total' => $group->count(),
+                'percentage' => $total > 0 ? ($group->count() / $total) * 100 : 0,
+            ])
+            ->sort(function ($left, $right) {
+                return $right['total'] <=> $left['total']
+                    ?: strcasecmp($left['classification'], $right['classification']);
+            })
+            ->values()
+            ->all();
+    }
+
+    private function buildVisualization(string $category, array $summary, array $crimeRows): array
+    {
+        if ($category === 'crime_records') {
+            return [
+                'title' => 'Crime Classification Distribution',
+                'mode' => 'bars',
+                'total' => (int) ($summary[0]['value'] ?? 0),
+                'centerLabel' => 'Total Records',
+                'items' => array_map(fn ($row) => [
+                    'label' => $row['classification'],
+                    'value' => $row['total'],
+                    'percentage' => $row['percentage'],
+                ], $crimeRows),
+            ];
+        }
+
+        $items = array_slice($summary, 1);
+        $title = match ($category) {
+            'tourist_accounts' => 'Account Status Distribution',
+            'tourist_spots' => 'Tourist Spot Status Distribution',
+            'incident_reports' => 'Incident Status Distribution',
+            'safety_alerts' => 'Alert Status Distribution',
+            'trip_history' => 'Trip Status Distribution',
+            default => 'Report Visualization',
+        };
+
+        $total = (int) ($summary[0]['value'] ?? 0);
+
+        return [
+            'title' => $title,
+            'mode' => 'donut',
+            'total' => $total,
+            'centerLabel' => match ($category) {
+                'tourist_accounts' => 'Total Accounts',
+                'tourist_spots' => 'Total Spots',
+                'incident_reports' => 'Total Reports',
+                'safety_alerts' => 'Total Alerts',
+                'trip_history' => 'Total Trips',
+                default => 'Total Reports',
+            },
+            'items' => array_map(fn ($item) => [
+                'label' => $item['label'],
+                'value' => (int) $item['value'],
+                'percentage' => $total > 0 ? ((int) $item['value'] / $total) * 100 : 0,
+            ], $items),
+        ];
+    }
+
+    private function historicalCrimeCoverageNote(Carbon $to, bool $hasRecords): ?string
+    {
+        try {
+            $cutoff = app(DatasetManagementService::class)->latestContiguousEligibleCutoff();
+        } catch (\Throwable) {
+            $cutoff = null;
+        }
+
+        if ($cutoff !== null && Carbon::parse($cutoff, self::REPORT_TIMEZONE)->endOfDay()->gte($to)) {
+            return null;
+        }
+
+        return $hasRecords
+            ? 'Available historical records are shown; verified complete reporting coverage for this period is unavailable.'
+            : 'No matching records were found, and verified complete reporting coverage for this period is unavailable.';
+    }
+
+    private function summaryColor(string $label): string
+    {
+        return match (strtolower($label)) {
+            'pending' => 'D89B18',
+            'approved', 'active', 'completed' => '198B46',
+            'rejected', 'expired' => 'C94A4A',
+            default => '25824D',
+        };
+    }
+
+    private function excelDateForCell(
+        string $category,
+        ?object $record,
+        int $columnIndex
+    ): ?float {
+        if ($record === null) {
+            return null;
+        }
+
+        $column = match ($category) {
+            'tourist_accounts' => $columnIndex === 2 ? 'created_at' : null,
+            'incident_reports' => match ($columnIndex) {
+                2 => 'created_at',
+                3 => 'reviewed_at',
+                default => null,
+            },
+            'safety_alerts' => $columnIndex === 3 ? 'created_at' : null,
+            'trip_history' => match ($columnIndex) {
+                0 => 'started_at',
+                1 => 'completed_at',
+                default => null,
+            },
+            default => null,
+        };
+
+        $value = $column === null ? null : ($record->{$column} ?? null);
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return ExcelDate::PHPToExcel(
+                Carbon::parse((string) $value, self::DATABASE_TIMEZONE)
+                    ->setTimezone(self::REPORT_TIMEZONE)
+                    ->toDateTime()
+            );
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function index(Request $request)
@@ -604,24 +859,47 @@ class ReportController extends Controller
         }
 
         try {
-            $report = $this->prepareReport($request);
+            $report = $this->prepareReport($request, true);
         } catch (\Illuminate\Validation\ValidationException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
-            return $this->reportUnavailable($exception, 'preview');
+            Log::error('CityPulse report operation failed', [
+                'operation' => 'preview',
+                'category' => $request->input('category'),
+                'exception' => get_class($exception),
+                'message' => $exception->getMessage(),
+            ]);
+
+            return view(
+                'admin.reports.index',
+                $this->unavailableReportData($request)
+            );
         }
 
-        // Keep the preview manageable.
-        $report['previewRows'] = array_slice(
-            $report['rows'],
-            0,
-            20
-        );
+        $report['previewRows'] = $report['rows'];
 
         return view(
             'admin.reports.index',
             $report
         );
+    }
+
+    public function print(Request $request)
+    {
+        if (!$this->authorized()) {
+            return redirect()->route('admin.login');
+        }
+
+        try {
+            $report = $this->prepareReport($request);
+            $report['generatedBy'] = $this->administratorDisplayName();
+
+            return view('admin.reports.print', $report);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            return $this->reportUnavailable($exception, 'print');
+        }
     }
 
     public function exportPdf(Request $request)
@@ -639,12 +917,41 @@ class ReportController extends Controller
             now(self::REPORT_TIMEZONE)->format('Ymd-His') .
             '.pdf';
 
-            return Pdf::loadView(
+            $pdf = Pdf::loadView(
                 'admin.reports.pdf',
                 $report
-            )
-                ->setPaper('a4', 'landscape')
-                ->download($filename);
+            )->setPaper(
+                'a4',
+                in_array($report['selectedCategory'], ['crime_records', 'tourist_spots'], true)
+                    ? 'landscape'
+                    : 'portrait'
+            );
+
+            $pdf->getDomPDF()->render();
+            $canvas = $pdf->getDomPDF()->getCanvas();
+            $font = $pdf->getDomPDF()->getFontMetrics()->getFont('DejaVu Sans');
+            $footerY = $canvas->get_height() - 24;
+            $canvas->page_text(
+                40,
+                $footerY,
+                'CityPulse | For Administrative Use',
+                $font,
+                7,
+                [0.46, 0.52, 0.48]
+            );
+            $canvas->page_text(
+                $canvas->get_width() - 92,
+                $footerY,
+                'Page {PAGE_NUM} of {PAGE_COUNT}',
+                $font,
+                7,
+                [0.46, 0.52, 0.48]
+            );
+
+            return response($pdf->output(), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            ]);
         } catch (\Illuminate\Validation\ValidationException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
@@ -721,7 +1028,7 @@ class ReportController extends Controller
 
             $summarySheet->setCellValue(
                 'B' . $rowNumber,
-                $item['value']
+                $report['coverageUnverified'] ? 'Unavailable' : $item['value']
             );
 
             $rowNumber++;
@@ -750,12 +1057,31 @@ class ReportController extends Controller
         /*
          * Optional visual summary
          */
-        if ($report['visualization']) {
+        if ($report['visualization'] && !$report['coverageUnverified']) {
+            $visualSummary = $report['selectedCategory'] === 'crime_records'
+                ? array_map(fn ($row) => [
+                    'label' => $row['classification'],
+                    'value' => $row['total'],
+                    'percentage' => $row['percentage'] / 100,
+                ], $report['aggregatedRows'])
+                : $report['summary'];
+
+            if ($report['selectedCategory'] === 'incident_reports') {
+                $visualSummary = array_values(array_filter(
+                    $visualSummary,
+                    fn ($item) => $item['label'] !== 'Total Incident Reports'
+                ));
+            }
+
             $rowNumber += 2;
 
             $summarySheet->setCellValue(
                 'A' . $rowNumber,
-                'Visual Summary'
+                $report['selectedCategory'] === 'incident_reports'
+                    ? 'Status Distribution'
+                    : ($report['selectedCategory'] === 'crime_records'
+                        ? 'Crime Classification Distribution'
+                        : 'Visual Summary')
             );
 
             $summarySheet->getStyle(
@@ -764,42 +1090,95 @@ class ReportController extends Controller
 
             $rowNumber++;
 
-            $maximum = max(
-                1,
-                ...array_column(
-                    $report['summary'],
-                    'value'
-                )
-            );
+            if (in_array($report['selectedCategory'], ['incident_reports', 'crime_records'], true)) {
+                $summarySheet->fromArray(
+                    $report['selectedCategory'] === 'incident_reports'
+                        ? ['Status', 'Count', 'Percentage', 'Distribution']
+                        : ['Crime Classification', 'Total Records', 'Percentage', 'Distribution'],
+                    null,
+                    'A' . $rowNumber
+                );
+                $summarySheet->getStyle('A' . $rowNumber . ':D' . $rowNumber)
+                    ->getFont()
+                    ->setBold(true);
+                $summarySheet->getStyle('A' . $rowNumber . ':D' . $rowNumber)
+                    ->getFill()
+                    ->setFillType(Fill::FILL_SOLID)
+                    ->getStartColor()
+                    ->setRGB('DDECE2');
+                $rowNumber++;
 
-            foreach ($report['summary'] as $item) {
-                $length = $item['value'] === 0
-                    ? 0
-                    : max(
-                        1,
-                        (int) round(
-                            ($item['value'] / $maximum) * 25
+                $incidentTotalItem = collect($report['summary'])
+                    ->firstWhere('label', 'Total Incident Reports');
+                $incidentTotal = (int) data_get($incidentTotalItem, 'value', 0);
+
+                foreach ($visualSummary as $item) {
+                    $percentage = $report['selectedCategory'] === 'incident_reports'
+                        ? ($incidentTotal > 0 ? ((int) $item['value'] / $incidentTotal) : 0)
+                        : (float) $item['percentage'];
+
+                    $summarySheet->setCellValue('A' . $rowNumber, $item['label']);
+                    $summarySheet->setCellValue('B' . $rowNumber, (int) $item['value']);
+                    $summarySheet->setCellValue('C' . $rowNumber, $percentage);
+                    $summarySheet->setCellValue('D' . $rowNumber, $percentage);
+                    $summarySheet->getStyle('C' . $rowNumber . ':D' . $rowNumber)
+                        ->getNumberFormat()
+                        ->setFormatCode('0.00%');
+
+                    $dataBar = new ConditionalDataBar();
+                    $dataBar->setShowValue(true)
+                        ->setColor($this->summaryColor($item['label']))
+                        ->setMinimumConditionalFormatValueObject(
+                            new ConditionalFormatValueObject('num', 0)
                         )
+                        ->setMaximumConditionalFormatValueObject(
+                            new ConditionalFormatValueObject('num', 1)
+                        );
+                    $rule = new Conditional();
+                    $rule->setConditionType(Conditional::CONDITION_DATABAR)
+                        ->setDataBar($dataBar);
+                    $summarySheet->getStyle('D' . $rowNumber)
+                        ->setConditionalStyles([$rule]);
+
+                    $rowNumber++;
+                }
+
+                $summarySheet->getColumnDimension('A')->setWidth(35);
+                $summarySheet->getColumnDimension('B')->setWidth(14);
+                $summarySheet->getColumnDimension('C')->setWidth(15);
+                $summarySheet->getColumnDimension('D')->setWidth(24);
+            } else {
+                $maximum = max(
+                    1,
+                    ...array_column(
+                        $visualSummary,
+                        'value'
+                    )
+                );
+
+                foreach ($visualSummary as $item) {
+                    $length = $item['value'] === 0
+                        ? 0
+                        : max(
+                            1,
+                            (int) round(
+                                ($item['value'] / $maximum) * 25
+                            )
+                        );
+
+                    $summarySheet->setCellValue(
+                        'A' . $rowNumber,
+                        $item['label']
                     );
 
-                $summarySheet->setCellValue(
-                    'A' . $rowNumber,
-                    $item['label']
-                );
+                    $summarySheet->setCellValue('B' . $rowNumber, $length > 0 ? str_repeat('|', $length) : '');
+                    $summarySheet->getStyle('B' . $rowNumber)
+                        ->getFont()
+                        ->getColor()
+                        ->setRGB($this->summaryColor($item['label']));
 
-                $summarySheet->setCellValue(
-                    'B' . $rowNumber,
-                    str_repeat('█', $length)
-                );
-
-                $summarySheet->getStyle(
-                    'B' . $rowNumber
-                )
-                    ->getFont()
-                    ->getColor()
-                    ->setRGB('25824D');
-
-                $rowNumber++;
+                    $rowNumber++;
+                }
             }
         }
 
@@ -820,18 +1199,54 @@ class ReportController extends Controller
          * This also prevents user-supplied values
          * from being interpreted as Excel formulas.
          */
-        if ($report['rows']) {
-            foreach ($report['rows'] as $rowIndex => $values) {
+        $exportRows = $report['selectedCategory'] === 'crime_records'
+            ? array_map(fn ($row) => [
+                $row['classification'],
+                (int) $row['total'],
+                ((float) $row['percentage']) / 100,
+            ], $report['aggregatedRows'])
+            : $report['rows'];
+
+        if ($exportRows) {
+            foreach ($exportRows as $rowIndex => $values) {
                 foreach ($values as $columnIndex => $value) {
                     $cell = Coordinate::stringFromColumnIndex(
                         $columnIndex + 1
                     ) . ($rowIndex + 2);
 
-                    $detailSheet->setCellValueExplicit(
-                        $cell,
-                        (string) $value,
-                        DataType::TYPE_STRING
+                    if ($report['selectedCategory'] === 'crime_records') {
+                        $detailSheet->setCellValue($cell, $value);
+
+                        if ($columnIndex === 2) {
+                            $detailSheet->getStyle($cell)
+                                ->getNumberFormat()
+                                ->setFormatCode('0.00%');
+                        }
+
+                        continue;
+                    }
+
+                    $rawRecord = $report['exportRecords'][$rowIndex] ?? null;
+                    $excelDate = $this->excelDateForCell(
+                        $report['selectedCategory'],
+                        $rawRecord,
+                        $columnIndex
                     );
+
+                    if ($excelDate !== null) {
+                        $detailSheet->setCellValue($cell, $excelDate);
+                        $detailSheet->getStyle($cell)
+                            ->getNumberFormat()
+                            ->setFormatCode('mmm d, yyyy h:mm AM/PM');
+                    } elseif ($value === '—') {
+                        $detailSheet->setCellValue($cell, null);
+                    } else {
+                        $detailSheet->setCellValueExplicit(
+                            $cell,
+                            (string) $value,
+                            DataType::TYPE_STRING
+                        );
+                    }
                 }
             }
         }
@@ -917,6 +1332,43 @@ class ReportController extends Controller
             ['operation' => $operation],
             503
         );
+    }
+
+    private function unavailableReportData(Request $request): array
+    {
+        $categories = $this->categories();
+        $category = array_key_exists($request->input('category'), $categories)
+            ? $request->input('category')
+            : 'incident_reports';
+        $period = (string) $request->input('period', '30_days');
+
+        return [
+            'reportCategories' => collect($categories)->map(fn ($item) => [
+                'title' => $item['title'],
+                'description' => $item['description'],
+            ])->all(),
+            'selectedCategory' => $category,
+            'selectedTitle' => $categories[$category]['title'],
+            'period' => $period,
+            'periodLabel' => $period === 'custom' ? 'Custom Date Range' : 'Selected Reporting Period',
+            'startDate' => $request->input('start_date'),
+            'endDate' => $request->input('end_date'),
+            'fromDisplay' => 'Unavailable',
+            'toDisplay' => 'Unavailable',
+            'reportTimezone' => self::REPORT_TIMEZONE,
+            'generatedAt' => now(self::REPORT_TIMEZONE)->format('M d, Y h:i A') . ' PHT',
+            'generatedBy' => $this->administratorDisplayName(),
+            'visualization' => $request->boolean('visualization', true),
+            'summary' => [],
+            'headers' => $categories[$category]['headers'],
+            'rows' => [],
+            'previewRows' => [],
+            'recordCount' => null,
+            'page' => 1,
+            'perPage' => 10,
+            'totalPages' => 1,
+            'reportUnavailable' => true,
+        ];
     }
 
     private function exportUnavailable(\Throwable $exception, string $format)

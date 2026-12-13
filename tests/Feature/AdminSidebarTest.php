@@ -18,7 +18,6 @@ class AdminSidebarTest extends TestCase
             'Geofence Zones',
             'Incident Report',
             'Safety Alerts',
-            'Crime Record',
             'Ratings &amp; Feedback',
             'ANALYTICS',
             'Safety Heat Map',
@@ -26,8 +25,6 @@ class AdminSidebarTest extends TestCase
             'Tourist Density Map',
             'Dataset Management',
             'Reports',
-            'SYSTEM',
-            'Settings',
             'Logout',
         ];
 
@@ -46,6 +43,9 @@ class AdminSidebarTest extends TestCase
         self::assertStringContainsString('Admin Portal', $html);
         self::assertStringContainsString('images/citypulse-logo-symbol.png', $html);
         self::assertStringContainsString('method="POST"', $html);
+        self::assertStringContainsString('class="logout-form"', $html);
+        self::assertStringNotContainsString('SYSTEM', $html);
+        self::assertStringNotContainsString('Settings', $html);
         self::assertStringContainsString('@csrf', file_get_contents(
             resource_path('views/admin/partials/sidebar.blade.php')
         ));
@@ -62,7 +62,6 @@ class AdminSidebarTest extends TestCase
             'admin.geofence-zones.index',
             'admin.incident-reports.index',
             'admin.safety-alerts.index',
-            'admin.crime-records.index',
             'admin.ratings-feedback.index',
             'admin.safety-heat-map.index',
             'admin.predictive-analytics.index',
@@ -98,6 +97,8 @@ class AdminSidebarTest extends TestCase
 
         self::assertIsString($css);
         self::assertStringContainsString('.logout-item {', $css);
+        self::assertStringContainsString('.sidebar-menu .logout-form {', $css);
+        self::assertStringContainsString('border-top: 1px solid var(--border-gray);', $css);
         self::assertStringContainsString('color: #DC2626;', $css);
         self::assertStringContainsString('background: #FEF2F2;', $css);
     }

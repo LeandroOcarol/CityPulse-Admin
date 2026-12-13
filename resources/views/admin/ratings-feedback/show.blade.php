@@ -26,6 +26,17 @@
             $touristName = 'Unknown Tourist';
         }
 
+        $ratingValue = is_numeric($review->rating ?? null)
+            && (float) $review->rating >= 1
+            && (float) $review->rating <= 5
+            ? (float) $review->rating
+            : null;
+
+        $ratingStars = $ratingValue !== null ? (int) round($ratingValue) : 0;
+        $submittedAt = !empty($review->created_at)
+            ? \Carbon\Carbon::parse($review->created_at)->timezone('Asia/Manila')->format('M d, Y h:i A')
+            : 'Not available';
+
     @endphp
 
 
@@ -51,16 +62,26 @@
 
     <div class="review-show-layout">
 
-        <section class="review-card review-rating-card">
-
-            <span class="review-card-label">
-                Rating
-            </span>
-
-            <strong class="review-large-rating">
-                {{ $review->rating }} / 5
-            </strong>
-
+        <section class="review-card review-information-card">
+            <div class="review-information-heading">
+                <h2>Review Information</h2>
+                <span class="review-rating-label">Rating</span>
+            </div>
+            <div class="review-information-content">
+                <div class="review-info-list">
+                    <div><span>Review ID</span><strong>#{{ $review->review_id }}</strong></div>
+                    <div><span>Submitted</span><strong>{{ $submittedAt }}</strong></div>
+                </div>
+                <div class="review-rating-display">
+                    @if ($ratingValue !== null)
+                        <strong class="review-large-rating">{{ number_format($ratingValue, 0) }} / 5</strong>
+                        <span class="review-stars" role="img" aria-label="{{ number_format($ratingValue, 0) }} out of 5 stars">@for($star = 1; $star <= 5; $star++)<span class="review-star {{ $star <= $ratingStars ? 'is-filled' : '' }}" aria-hidden="true">★</span>@endfor</span>
+                    @else
+                        <strong class="review-large-rating review-rating-unavailable">Not available</strong>
+                        <span class="review-rating-text">Rating unavailable</span>
+                    @endif
+                </div>
+            </div>
         </section>
 
 
@@ -84,31 +105,6 @@
 
                 </div>
 
-
-                <div>
-
-                    <span>
-                        Email
-                    </span>
-
-                    <strong>
-                        {{ $review->email ?? 'Not available' }}
-                    </strong>
-
-                </div>
-
-
-                <div>
-
-                    <span>
-                        Phone
-                    </span>
-
-                    <strong>
-                        {{ $review->phone_number ?? 'Not available' }}
-                    </strong>
-
-                </div>
 
             </div>
 
@@ -172,65 +168,10 @@
                 Feedback
             </h2>
 
-            <div class="review-feedback-text">
-
-                @if(!empty($review->comment))
-
-                    {{ $review->comment }}
-
-                @else
-
-                    No written feedback was provided.
-
-                @endif
-
-            </div>
+            <div class="review-feedback-text">@if(!empty($review->comment)){{ $review->comment }}@else No written feedback was provided.@endif</div>
 
         </section>
 
-
-        <section class="review-card">
-
-            <h2>
-                Review Information
-            </h2>
-
-            <div class="review-info-list">
-
-                <div>
-
-                    <span>
-                        Review ID
-                    </span>
-
-                    <strong>
-                        #{{ $review->review_id }}
-                    </strong>
-
-                </div>
-
-
-                <div>
-
-                    <span>
-                        Submitted
-                    </span>
-
-                    <strong>
-                        {{
-                            \Carbon\Carbon::parse(
-                                $review->created_at
-                            )
-                            ->timezone('Asia/Manila')
-                            ->format('M d, Y h:i A')
-                        }}
-                    </strong>
-
-                </div>
-
-            </div>
-
-        </section>
 
     </div>
 

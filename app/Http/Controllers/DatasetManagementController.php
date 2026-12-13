@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\CrimeRecordController;
 use App\Services\DatasetManagementService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -13,6 +14,14 @@ class DatasetManagementController extends Controller
         DatasetManagementService $service
     )
     {
+        $activeTab = $request->query('tab', 'historical') === 'crime' ? 'crime' : 'historical';
+        if ($activeTab === 'crime') {
+            return view('admin.datasets.index', array_merge(
+                ['activeTab' => $activeTab],
+                app(CrimeRecordController::class)->directoryData($request)
+            ));
+        }
+
         $search = trim((string) $request->query('search', ''));
         $status = trim((string) $request->query('status', 'all'));
         $coverageFrom = trim((string) $request->query('coverage_from', ''));
@@ -71,6 +80,7 @@ class DatasetManagementController extends Controller
             && ($coverageSummary['retrieval_error'] ?? false) !== true;
 
         return view('admin.datasets.index', [
+            'activeTab' => $activeTab,
             'datasets' => $datasets,
             'search' => $search,
             'status' => $status,

@@ -37,35 +37,21 @@
 @endif
 
 
-<div class="density-privacy-notice">
-    <strong>Privacy-Conscious Tourist Monitoring</strong>
-
-    Consenting tourist locations with recent updates are grouped into
-    geographic areas.
-    Individual names and GPS markers are not displayed.
-
-    An area is published only when at least
-    {{ $minimumGroupSize }} distinct tourists have reported
-    a location within the past
-    {{ $activityWindowMinutes }} minutes.
-</div>
-
-
 <section class="live-map-summary">
 
     <div class="live-map-summary-card">
         <span>Visible Density Areas</span>
-        <strong>{{ number_format($visibleAreaCount) }}</strong>
+        <strong>{{ $densityError ? 'Unavailable' : number_format($visibleAreaCount) }}</strong>
     </div>
 
     <div class="live-map-summary-card">
         <span>Tourists in Visible Areas</span>
-        <strong>{{ number_format($visibleTouristCount) }}</strong>
+        <strong>{{ $densityError ? 'Unavailable' : number_format($visibleTouristCount) }}</strong>
     </div>
 
     <div class="live-map-summary-card">
         <span>Highest Area Count</span>
-        <strong>{{ number_format($highestAreaCount) }}</strong>
+        <strong>{{ $densityError ? 'Unavailable' : number_format($highestAreaCount) }}</strong>
     </div>
 
 </section>
@@ -79,15 +65,7 @@
             <div>
                 <h2>Tourist Activity Distribution</h2>
 
-                <span class="density-muted">
-                    {{ $demoMode ? 'Aggregated simulated tourist density with tourist destinations' : 'Aggregated consenting-tourist density with tourist destinations' }}
-                    and geofence zones
-                </span>
             </div>
-
-            <span class="density-time-pill">
-                Past {{ $activityWindowMinutes }} min
-            </span>
         </div>
 
         <div id="touristMap" class="live-map"></div>
@@ -97,7 +75,7 @@
             <div class="density-legend">
                 <span class="density-legend-item">
                     <i class="density-dot density-dot-density"></i>
-                    Circle size represents the number of tourists in an aggregated area.
+                    Tourist Density
                 </span>
 
                 <span class="density-legend-item">
@@ -110,11 +88,6 @@
                     Geofence
                 </span>
             </div>
-
-            <span class="density-muted">
-                Circle centers are aggregate grid centers; boundaries are not occupied areas.
-                Density indicates tourist activity, not crime risk.
-            </span>
 
         </div>
 
@@ -188,14 +161,7 @@
                             No Density Data Available
                         </strong>
 
-                        <p>
-                            No geographic area currently meets
-                            the minimum group-size and recent
-                            activity requirements.
-
-                            Density information will appear here
-                            when qualifying data is available.
-                        </p>
+                        <p>No qualifying tourist density areas are currently available.</p>
 
                     </div>
 
@@ -235,6 +201,14 @@
             <div class="density-info-row">
                 <span>Privacy</span>
                 <strong>Individual Markers Hidden</strong>
+            </div>
+
+            <div class="density-info-note">
+                Only recent location updates from consenting tourists are included. Individual locations are not displayed.
+            </div>
+
+            <div class="density-info-note">
+                Density circles represent aggregated counts at grid centers, not occupied boundaries or crime risk.
             </div>
 
         </section>

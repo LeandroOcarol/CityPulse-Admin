@@ -98,7 +98,7 @@
                     <div class="spot-form-group">
 
                         <label for="name">
-                            Spot Name
+                            Spot Name <span class="required-mark" aria-hidden="true">*</span>
                         </label>
 
                         <input
@@ -116,7 +116,7 @@
                     <div class="spot-form-group">
 
                         <label for="category">
-                            Category
+                            Category <span class="required-mark" aria-hidden="true">*</span>
                         </label>
 
                         <input
@@ -145,7 +145,7 @@
                 <div class="spot-form-group">
 
                     <label for="description">
-                        Description
+                        Description <span class="required-mark" aria-hidden="true">*</span>
                     </label>
 
                     <textarea
@@ -192,7 +192,7 @@
                     <div class="spot-form-group">
 
                         <label for="latitude">
-                            Latitude
+                        Latitude <span class="required-mark" aria-hidden="true">*</span>
                         </label>
 
                         <input
@@ -211,7 +211,7 @@
                     <div class="spot-form-group">
 
                         <label for="longitude">
-                            Longitude
+                        Longitude <span class="required-mark" aria-hidden="true">*</span>
                         </label>
 
                         <input
@@ -263,7 +263,7 @@
                 <div class="spot-form-group">
 
                     <label>
-                        Tourist Spot Photo
+                        Tourist Spot Photo <span class="required-mark" aria-hidden="true">*</span>
                     </label>
 
                     <input
@@ -283,6 +283,11 @@
                             Add Photo
                         </label>
 
+                    </div>
+
+                    <div class="spot-photo-selection" id="photo-selection" hidden>
+                        <span id="photo-filename"></span>
+                        <button type="button" class="spot-photo-clear" id="photo-clear">Clear</button>
                     </div>
 
                     <small>
@@ -359,9 +364,29 @@ document.addEventListener('DOMContentLoaded', function () {
             previewContainer.hidden = true;
             return;
         }
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+            photoInput.value = '';
+            preview.removeAttribute('src');
+            previewContainer.hidden = true;
+            return;
+        }
+        document.getElementById('photo-selection').hidden = false;
+        document.getElementById('photo-filename').textContent = file.name;
         previewUrl = URL.createObjectURL(file);
         preview.src = previewUrl;
         previewContainer.hidden = false;
+    });
+    document.getElementById('photo-clear').addEventListener('click', function () {
+        photoInput.value = '';
+        preview.removeAttribute('src');
+        previewContainer.hidden = true;
+        document.getElementById('photo-selection').hidden = true;
+    });
+    document.getElementById('tourist-spot-form').addEventListener('submit', function () {
+        this.querySelectorAll('button[type="submit"]').forEach(button => {
+            button.disabled = true;
+            button.setAttribute('aria-disabled', 'true');
+        });
     });
 });
 </script>

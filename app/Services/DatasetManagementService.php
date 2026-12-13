@@ -405,7 +405,13 @@ class DatasetManagementService
     public function rejectSubmission(string $id, string $adminId, string $reason): array
     {
         $record = $this->find($id);
-        if ($record === null || in_array($record['import_status'] ?? null, ['completed'], true) || in_array($record['processing_status'] ?? null, ['queued', 'completed'], true)) {
+        if ($record === null) {
+            throw new RuntimeException('The dataset submission was not found.');
+        }
+        if (($record['review_status'] ?? null) === 'rejected') {
+            throw new RuntimeException('This dataset has already been rejected and cannot be rejected again.');
+        }
+        if (in_array($record['import_status'] ?? null, ['completed'], true) || in_array($record['processing_status'] ?? null, ['queued', 'completed'], true)) {
             throw new RuntimeException('Imported submissions cannot be rejected.');
         }
         $record['status'] = 'rejected';

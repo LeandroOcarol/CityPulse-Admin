@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
 use App\Services\DatasetManagementService;
 use Mockery;
 use Tests\TestCase;
@@ -32,8 +33,8 @@ class DatasetManagementTest extends TestCase
         $this->withSession(['admin_user' => ['role' => 'admin'], 'supabase_token_expires_at' => now()->addHour()->timestamp])
             ->get(route('admin.datasets.create'))
             ->assertOk()
-            ->assertSee('Stage and Validate')
-            ->assertSee('never imports rows into operational tables');
+            ->assertSee('Upload and Validate')
+            ->assertSee('Original files remain private. Uploading does not import records into the operational database.');
     }
 
     public function test_dataset_management_keeps_forecast_controls_on_predictive_analytics(): void
@@ -79,7 +80,7 @@ class DatasetManagementTest extends TestCase
         $response = $this->withSession(['admin_user' => ['role' => 'admin'], 'supabase_token_expires_at' => now()->addHour()->timestamp])
             ->get(route('admin.datasets.index'))->assertOk();
 
-        $response->assertSee('Existing baseline')->assertSee('Jan 2025 - Jun 2026')
+        $response->assertSee('Existing Baseline')->assertSee('Jan 2025 - Jun 2026')
             ->assertSee('Awaiting verification')->assertSee('Missing reporting months are not treated as zero incidents.')
             ->assertSee('Confirm Zero Reporting');
         self::assertStringContainsString('<details class="dataset-coverage-details">', $response->getContent());
@@ -108,6 +109,99 @@ class DatasetManagementTest extends TestCase
             ->assertOk()
             ->assertDontSee('December 2026 experimental forecast')
             ->assertDontSee('6 months ahead');
+    }
+
+    public function test_dataset_review_presentation_separates_validation_and_review_statuses(): void
+    {
+        $html = view('admin.datasets.show', [
+            'errors' => new ViewErrorBag(),
+            'dataset' => [
+                'id' => 'fixture-id',
+                'original_filename' => 'sample.csv',
+                'source_organization' => 'Fixture Organization',
+                'source_type' => 'ccpo_institutional_submission',
+                'artifact_sha256' => str_repeat('a', 64),
+                'file_format' => 'csv',
+                'uploaded_at' => '2026-07-01T10:00:00+08:00',
+                'reviewed_at' => '2026-07-02T10:00:00+08:00',
+                'reviewed_by' => 'admin-fixture',
+                'failure_reason' => 'Fixture rejected for review.',
+                'status' => 'rejected',
+                'validation_status' => 'ready_for_import',
+                'review_status' => 'rejected',
+                'processing_status' => 'not_started',
+                'import_status' => 'not_imported',
+                'declared_coverage_start' => '2026-07-01',
+                'declared_coverage_end' => '2026-07-31',
+                'validation' => [
+                    'status' => 'ready_for_import',
+                    'record_count' => 3,
+                    'valid_record_count' => 3,
+                    'invalid_record_count' => 0,
+                    'geographic_area_count' => 2,
+                    'historical_start' => '2026-07-01',
+                    'historical_end' => '2026-07-03',
+                    'duplicate_candidate_count' => 0,
+                    'repeated_blotter_group_count' => 0,
+                    'coverage_semantics' => 'observed_records_only',
+                    'schema' => ['header_count' => 4, 'headers' => ['incident_date', 'area', 'classification', 'blotter']],
+                    'warnings' => ['Absent area-month combinations are not treated as confirmed zero incidents.'],
+                    'preview' => [[
+                        'row' => 2, 'incident_date' => '2026-07-01', 'area' => 'AREA A',
+                        'classification' => 'INDEX CRIME', 'status' => 'valid', 'duplicate_candidate' => false,
+                    ]],
+                ],
+            ],
+        ])->render();
+
+        self::assertStringContainsString('Validation: Validation Passed', $html);
+        self::assertStringContainsString('Review: Rejected', $html);
+        self::assertStringContainsString('Dataset Information', $html);
+        self::assertStringContainsString('Technical Details', $html);
+        self::assertStringContainsString('Dataset Preview', $html);
+        self::assertStringContainsString('Index Crime', $html);
+        self::assertLessThan(strpos($html, 'Dataset Information'), strpos($html, 'Records Inspected'));
+        self::assertStringContainsString('Showing 1 preview records (limited preview)', $html);
+        self::assertStringContainsString('Fixture rejected for review.', $html);
+        self::assertStringNotContainsString('Enter reason for rejecting this dataset...', $html);
+        self::assertStringNotContainsString('Validate Dataset', $html);
+        self::assertStringNotContainsString('Data Processing', $html);
+        self::assertStringNotContainsString('Import Historical Records', $html);
+    }
+
+    public function test_rejected_dataset_cannot_be_rejected_again_or_overwrite_review_audit(): void
+    {
+        config(['dataset_management.metadata_store' => 'manifest']);
+        $id = (string) Str::uuid();
+        $record = [
+            'id' => $id,
+            'source_type' => 'admin_local_staging',
+            'source_organization' => 'Fixture Organization',
+            'original_filename' => 'rejected.csv',
+            'stored_path' => 'dataset-management/uploads/rejected.csv',
+            'status' => 'rejected',
+            'validation_status' => 'ready_for_import',
+            'review_status' => 'rejected',
+            'import_status' => 'not_imported',
+            'processing_status' => 'not_started',
+            'failure_reason' => 'Original rejection reason',
+            'reviewed_by' => 'original-admin',
+            'reviewed_at' => '2026-07-02T10:00:00+08:00',
+        ];
+        $root = config('filesystems.disks.local.root');
+        $manifestPath = $root.'/dataset-management/datasets.json';
+        File::ensureDirectoryExists(dirname($manifestPath));
+        File::put($manifestPath, json_encode([$record]));
+        config(['dataset_management.manifest' => 'dataset-management/datasets.json']);
+
+        try {
+            app(DatasetManagementService::class)->rejectSubmission($id, 'new-admin', 'Replacement reason');
+            self::fail('A rejected dataset should not be rejectable again.');
+        } catch (\RuntimeException $exception) {
+            self::assertStringContainsString('already been rejected', $exception->getMessage());
+        }
+
+        self::assertSame($record, json_decode(File::get($manifestPath), true)[0]);
     }
 
     public function test_admin_upload_is_private_fingerprinted_and_duplicate_safe(): void

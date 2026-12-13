@@ -89,7 +89,7 @@
                 <div class="spot-form-group">
 
                     <label for="name">
-                        Spot Name
+                        Spot Name <span class="required-mark" aria-hidden="true">*</span>
                     </label>
 
                     <input
@@ -106,7 +106,7 @@
                 <div class="spot-form-group">
 
                     <label for="category">
-                        Category
+                        Category <span class="required-mark" aria-hidden="true">*</span>
                     </label>
 
                     <input
@@ -134,7 +134,7 @@
             <div class="spot-form-group">
 
                 <label for="description">
-                    Description
+                    Description <span class="required-mark" aria-hidden="true">*</span>
                 </label>
 
                 <textarea
@@ -181,7 +181,7 @@
                 <div class="spot-form-group">
 
                     <label for="latitude">
-                        Latitude
+                        Latitude <span class="required-mark" aria-hidden="true">*</span>
                     </label>
 
                     <input
@@ -200,7 +200,7 @@
                 <div class="spot-form-group">
 
                     <label for="longitude">
-                        Longitude
+                        Longitude <span class="required-mark" aria-hidden="true">*</span>
                     </label>
 
                     <input
@@ -309,6 +309,11 @@
 
             </div>
 
+            <div class="spot-photo-selection" id="photo-selection" hidden>
+                <span id="photo-filename"></span>
+                <button type="button" class="spot-photo-clear" id="photo-clear">Clear replacement</button>
+            </div>
+
         </div>
 
     </section>
@@ -409,11 +414,33 @@ document.addEventListener('DOMContentLoaded', function () {
 
         preview.src = previewUrl;
         previewContainer.hidden = false;
+        document.getElementById('photo-selection').hidden = false;
+        document.getElementById('photo-filename').textContent = file.name;
 
         if (previewLabel) {
             previewLabel.textContent = 'New Photo Preview';
         }
 
+    });
+
+    document.getElementById('photo-clear').addEventListener('click', function () {
+        photoInput.value = '';
+        if (existingUrl) {
+            preview.src = existingUrl;
+            previewContainer.hidden = false;
+            if (previewLabel) previewLabel.textContent = 'Current Photo';
+        } else {
+            preview.removeAttribute('src');
+            previewContainer.hidden = true;
+        }
+        document.getElementById('photo-selection').hidden = true;
+    });
+
+    document.getElementById('tourist-spot-edit-form').addEventListener('submit', function () {
+        this.querySelectorAll('button[type="submit"]').forEach(button => {
+            button.disabled = true;
+            button.setAttribute('aria-disabled', 'true');
+        });
     });
 
     window.addEventListener('pagehide', function () {

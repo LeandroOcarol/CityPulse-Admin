@@ -176,6 +176,12 @@ body {
     margin: 0;
 }
 
+.sidebar-menu .logout-form {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-gray);
+}
+
 .logout-item {
     color: #DC2626;
 }

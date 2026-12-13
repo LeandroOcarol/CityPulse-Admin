@@ -94,11 +94,15 @@
 }
 
 .dashboard-stat-card {
-    min-height: 86px;
+    min-height: 100px;
+    min-width: 0;
 
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    align-items: stretch;
+    justify-content: space-between;
+
+    gap: 8px;
 
     padding: 14px 13px;
 
@@ -112,6 +116,10 @@
 }
 
 .dashboard-stat-title {
+    min-width: 0;
+
+    align-self: flex-start;
+
     color: var(--secondary-text);
 
     font-size: 12px;
@@ -119,18 +127,34 @@
 
     line-height: 1.3;
 
+    word-break: normal;
+    overflow-wrap: anywhere;
+
     text-transform: uppercase;
 }
 
 .dashboard-stat-value {
-    margin-top: 8px;
+    min-width: 0;
 
-    color: var(--primary-text);
+    flex: 0 0 auto;
 
-    font-size: 24px;
+    align-self: flex-end;
+    width: 100%;
+
+    margin-top: auto;
+
+    color: var(--primary-green);
+
+    font-size: 22px;
     font-weight: 700;
 
     line-height: 1;
+
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+    text-align: right;
 }
 
 /* Main Grid */
@@ -151,6 +175,12 @@
 /* Panels */
 
 .dashboard-panel {
+    min-width: 0;
+    min-height: 0;
+
+    display: flex;
+    flex-direction: column;
+
     overflow: hidden;
 
     background: var(--white);
@@ -184,6 +214,11 @@
     font-weight: 700;
 }
 
+.dashboard-panel:focus-within {
+    outline: 2px solid var(--primary-green);
+    outline-offset: 2px;
+}
+
 .panel-link {
     flex-shrink: 0;
 
@@ -201,9 +236,35 @@
 /* Incident Table */
 
 .dashboard-table-wrapper {
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+
     width: 100%;
 
-    overflow-x: auto;
+    max-height: 360px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    scrollbar-width: thin;
+    scrollbar-color: #AAB8B0 transparent;
+}
+
+.dashboard-table-wrapper::-webkit-scrollbar,
+.activity-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.dashboard-table-wrapper::-webkit-scrollbar-track,
+.activity-list::-webkit-scrollbar-track {
+    background: #F3F6F4;
+}
+
+.dashboard-table-wrapper::-webkit-scrollbar-thumb,
+.activity-list::-webkit-scrollbar-thumb {
+    background: #AAB8B0;
+    border-radius: 999px;
 }
 
 .dashboard-table {
@@ -229,6 +290,12 @@
     text-transform: uppercase;
 
     letter-spacing: 0.4px;
+
+    position: sticky;
+    top: 0;
+    z-index: 1;
+
+    background: var(--white);
 }
 
 .dashboard-table td {
@@ -249,17 +316,6 @@
     font-size: 14px;
     font-weight: 700;
 }
-
-.incident-description {
-    margin-top: 3px;
-
-    color: var(--secondary-text);
-
-    font-size: 13px;
-
-    line-height: 1.35;
-}
-
 
 /* Status */
 
@@ -300,7 +356,19 @@
 /* Activities */
 
 .activity-list {
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+
+    max-height: 360px;
+
     padding: 2px 14px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    scrollbar-width: thin;
+    scrollbar-color: #AAB8B0 transparent;
 }
 
 .activity-item {
@@ -342,6 +410,11 @@
     line-height: 1.35;
 }
 
+.activity-item-content {
+    min-width: 0;
+    flex: 1;
+}
+
 .activity-item span:not(.activity-dot) {
     display: block;
 
@@ -354,101 +427,18 @@
     line-height: 1.35;
 }
 
-
-/* Registrations */
-
-.registrations-panel {
-    margin-bottom: 4px;
-}
-
-.registration-grid {
-    display: grid;
-
-    grid-template-columns:
-        repeat(5, minmax(0, 1fr));
-
-    gap: 10px;
-
-    padding: 14px;
-}
-
-.registration-card {
-    min-width: 0;
-    min-height: 72px;
-
-    display: flex;
-    align-items: center;
-
-    gap: 11px;
-
-    padding: 11px 12px;
-
-    background: var(--light-gray);
-
-    border: 1px solid var(--border-gray);
-    border-radius: 9px;
-}
-
-.registration-avatar {
-    width: 42px;
-    height: 42px;
-
-    flex-shrink: 0;
-
-    overflow: hidden;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    border-radius: 9px;
-
-    background: var(--light-green);
-
-    color: var(--primary-green);
-
-    font-size: 16px;
-    font-weight: 700;
-}
-
-.registration-avatar img {
-    width: 100%;
-    height: 100%;
-
+.activity-item time {
     display: block;
-
-    object-fit: cover;
+    margin-top: 4px;
+    color: var(--muted-text);
+    font-size: 12px;
+    line-height: 1.3;
 }
 
-.registration-info {
-    min-width: 0;
-}
-
-.registration-info strong {
-    display: block;
-
-    overflow: hidden;
-
-    color: var(--primary-text);
-
-    font-size: 14px;
-    font-weight: 700;
-
-    line-height: 1.35;
-
-    text-overflow: ellipsis;
-
-    white-space: nowrap;
-}
-
-.registration-info span {
-    display: block;
-
-    margin-top: 2px;
-
-    color: var(--secondary-text);
-
-    font-size: 13px;
+.activity-availability-note {
+    padding: 10px 0 2px;
+    color: var(--muted-text);
+    font-size: 12px;
 }
 
 
@@ -470,14 +460,15 @@
             repeat(3, minmax(0, 1fr));
     }
 
-    .registration-grid {
-        grid-template-columns:
-            repeat(2, minmax(0, 1fr));
-    }
 }
 
 
 @media (max-width: 950px) {
+
+    .dashboard-table-wrapper,
+    .activity-list {
+        max-height: 320px;
+    }
 
     .dashboard-actions {
         grid-template-columns:
@@ -505,13 +496,15 @@
             repeat(2, minmax(0, 1fr));
     }
 
-    .registration-grid {
-        grid-template-columns: 1fr;
-    }
 }
 
 
 @media (max-width: 500px) {
+
+    .dashboard-table-wrapper,
+    .activity-list {
+        max-height: 300px;
+    }
 
     .dashboard-actions,
     .dashboard-stats {

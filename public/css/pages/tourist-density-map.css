@@ -666,7 +666,7 @@
 /* =========================================
    DENSITY PAGE DETAILS
 ========================================= */
-+    .tourist-density-map-page .content {
+    .tourist-density-map-page .content {
         padding: 24px;
     }
 
@@ -712,8 +712,9 @@
     .tourist-density-map-page .live-map-summary-card {
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        gap: 10px;
+        justify-content: space-between;
+        align-items: stretch;
+        gap: 8px;
         min-height: 100px;
         background: #fff;
         border: 1px solid #e1e8e3;
@@ -724,17 +725,24 @@
     }
 
     .tourist-density-map-page .live-map-summary-card span {
+        align-self: flex-start;
+        min-width: 0;
         font-size: 11px;
         font-weight: 700;
-        text-transform: uppercase;
         letter-spacing: .5px;
         color: #657569;
     }
 
     .tourist-density-map-page .live-map-summary-card strong {
+        align-self: flex-end;
+        min-width: 0;
         font-size: 28px;
         font-weight: 750;
         color: #168442;
+        line-height: 1;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        font-variant-numeric: tabular-nums;
     }
 
     .density-main-layout {
@@ -963,6 +971,17 @@
     .density-info-row strong {
         color: #264c34;
         text-align: right;
+    }
+
+    .density-info-note {
+        margin-top: 12px;
+        color: #728075;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .density-info-note + .density-info-note {
+        margin-top: 8px;
     }
 
     .density-map-popup,

@@ -12,9 +12,6 @@
 <div class="safety-map-header">
     <div>
         <h1>Safety Heat Map</h1>
-        <div class="safety-muted">
-            Historical crime concentration · {{ $historicalPeriod }}
-        </div>
     </div>
 
     <button
@@ -26,6 +23,23 @@
     </button>
 </div>
 
+<section class="safety-map-summary">
+    <div class="safety-map-summary-card">
+        <span>{{ $mappedCountLabel }}</span>
+        <strong>{{ $heatmapMetrics['mapped_count'] !== null ? number_format((int) $heatmapMetrics['mapped_count']) : 'Unavailable' }}</strong>
+    </div>
+
+    <div class="safety-map-summary-card">
+        <span>Mapped Grid Cells</span>
+        <strong>{{ $heatmapMetrics['mapped_areas'] !== null ? number_format((int) $heatmapMetrics['mapped_areas']) : 'Unavailable' }}</strong>
+    </div>
+
+    <div class="safety-map-summary-card">
+        <span>High Concentration Cells</span>
+        <strong>{{ $heatmapMetrics['high_concentration_cells'] !== null ? number_format((int) $heatmapMetrics['high_concentration_cells']) : 'Unavailable' }}</strong>
+    </div>
+</section>
+
 <form method="GET" action="{{ route('admin.safety-heat-map.index') }}" class="safety-map-period-selector">
     <label for="historical-period"><strong>Reporting Period</strong></label>
     <select id="historical-period" name="period" onchange="this.form.submit()">
@@ -33,50 +47,15 @@
             <option value="{{ $value }}" @selected($period === $value)>{{ $label }}</option>
         @endforeach
     </select>
-    <span class="safety-muted">Resolved coverage: {{ $historicalPeriod }}</span>
 </form>
-
-<div class="safety-map-notice">
-    <strong>Historical crime concentration</strong>
-
-    This visualization shows recorded historical concentrations only. It is
-    not predicted risk and does not guarantee safety. Selected coverage:
-    {{ $historicalPeriod }}. Source mode: {{ $timeframeMetadata['source_mode'] ?? 'unavailable' }}.
-    @if (!empty($dataError)) <strong>{{ $dataError }}</strong> @endif
-    @if (empty($summary['available']) && !empty($summary['reason'])) <strong>{{ $summary['reason'] }}</strong> @endif
-</div>
-
-<section class="safety-map-summary">
-    <div class="safety-map-summary-card">
-        <span>Recorded Crimes</span>
-        <strong>{{ !empty($summary['available']) ? number_format((int) $summary['recorded_crimes']) : 'Unavailable' }}</strong>
-    </div>
-
-    <div class="safety-map-summary-card">
-        <span>Affected Areas</span>
-        <strong>{{ !empty($summary['available']) ? number_format((int) $summary['affected_areas']) : 'Unavailable' }}</strong>
-    </div>
-
-    <div class="safety-map-summary-card">
-        <span>Monthly Average</span>
-        <strong>{{ !empty($summary['available']) ? number_format((float) $summary['monthly_average'], 1) : 'Unavailable' }}</strong>
-    </div>
-
-</section>
 
 <div class="safety-map-layout">
     <section class="safety-map-panel">
         <div class="safety-map-panel-header">
             <div>
                 <h2>Historical Crime Concentration Map</h2>
-                <div class="safety-muted">
-                    Circular overlays preserve each shared aggregate cell
-                </div>
             </div>
 
-            <span class="safety-period-tag">
-                {{ $historicalPeriod }}
-            </span>
         </div>
 
         <div
@@ -103,10 +82,6 @@
                 </span>
             </div>
 
-            <div class="safety-muted">
-                Uncolored areas do not necessarily indicate safety. Low crime
-                concentrations are represented by lighter circular overlays.
-            </div>
         </div>
     </section>
 
@@ -117,51 +92,25 @@
             <div class="safety-side-information">
                 <div class="safety-info-row">
                     <span>Data Source</span>
-                    <strong>{{ $period === 'all' ? 'public.crime_heatmap_mobile' : 'Date-preserving historical records' }}</strong>
+                    <strong>{{ $dataSourceLabel }}</strong>
                 </div>
 
                 <div class="safety-info-row">
-                    <span>Historical Period</span>
+                    <span>Map Coverage</span>
                     <strong>{{ $historicalPeriod }}</strong>
                 </div>
 
-                @if ($period === 'all')
-                    <div class="safety-info-row">
-                        <span>Legacy Map Coverage</span>
-                        <strong>{{ $mapPeriod }}</strong>
-                    </div>
-                @endif
-
                 <div class="safety-info-row">
-                    <span>Coverage</span>
-                    <strong>{{ $coverageLabel }}</strong>
-                </div>
-
-                @if ($dataStatus !== 'unavailable')
-                    <div class="safety-info-row">
-                        <span>Normalization</span>
-                        <strong>Stable maximum: 200</strong>
-                    </div>
-                @endif
-
-                <div class="safety-info-row">
-                    <span>Classification</span>
-                    <strong>40% / 75% of maximum</strong>
+                    <span>Verified Reporting Coverage</span>
+                    <strong>{{ $verifiedReportingCoverage }}</strong>
                 </div>
 
                 <div class="safety-info-row">
-                    <span>Analysis</span>
-                    <strong>Historical, not predictive</strong>
+                    <span>Analysis Type</span>
+                    <strong>{{ $analysisType }}</strong>
                 </div>
-            </div>
-        </section>
 
-        <section class="safety-side-card">
-            <h2>Visualization Note</h2>
-            <div class="safety-map-empty safety-map-note">
-                Circular overlays remain fixed while panning and zooming. Their
-                colors and concentration classifications are based only on the
-                shared cell weights.
+                <div class="safety-info-disclaimer">Uncolored areas do not guarantee safety.</div>
             </div>
         </section>
     </div>

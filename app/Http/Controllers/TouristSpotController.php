@@ -281,6 +281,10 @@ class TouristSpotController extends Controller
             ],
         ]);
 
+        $validated['name'] = trim($validated['name']);
+        $validated['category'] = $this->canonicalCategory($validated['category']);
+        $validated['description'] = trim($validated['description']);
+
         $schedule = $this->scheduleRows($request);
         if ($schedule) {
             $validated['opening_hours'] = app(TouristSpotOperatingSchedule::class)->summary($schedule);
@@ -495,6 +499,10 @@ class TouristSpotController extends Controller
                 'between:-180,180',
             ],
         ]);
+
+        $validated['name'] = trim($validated['name']);
+        $validated['category'] = $this->canonicalCategory($validated['category']);
+        $validated['description'] = trim($validated['description']);
 
         $schedule = $this->scheduleRows($request);
         if ($schedule) {
@@ -969,5 +977,21 @@ class TouristSpotController extends Controller
             ->first();
 
         return $spot ? $this->decorateSpot($spot) : null;
+    }
+
+    private function canonicalCategory(string $category): string
+    {
+        $trimmed = trim($category);
+        if ($trimmed === '') {
+            return $trimmed;
+        }
+
+        $existing = DB::table('tourist_spots')
+            ->whereRaw('LOWER(TRIM(category)) = LOWER(?)', [$trimmed])
+            ->value('category');
+
+        return $existing !== null && trim((string) $existing) !== ''
+            ? (string) $existing
+            : $trimmed;
     }
 }

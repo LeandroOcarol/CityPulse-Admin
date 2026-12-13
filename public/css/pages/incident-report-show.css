@@ -554,6 +554,22 @@
     border-bottom: 1px solid var(--border-gray);
 }
 
+.incident-map-error {
+    height: 100%;
+    display: grid;
+    place-content: center;
+    gap: 6px;
+    padding: 24px;
+    background: #f7faf8;
+    color: var(--secondary-text);
+    text-align: center;
+    font-size: 13px;
+}
+
+.incident-map-error strong {
+    color: var(--primary-text);
+}
+
 .incident-location-details {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -775,4 +791,62 @@
     .incident-review-actions form { flex: 1; }
     .incident-approve-button,
     .incident-reject-button { width: 100%; }
+}
+
+/* Approved compact incident details presentation */
+.incident-details-card {
+    margin-bottom: 18px;
+}
+
+.incident-details-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
+    gap: 18px;
+    padding: 18px;
+}
+
+.incident-details-description,
+.incident-details-image {
+    min-width: 0;
+}
+
+.incident-details-grid h3 {
+    margin: 0 0 10px;
+    color: var(--secondary-text);
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.incident-details-grid .incident-show-text {
+    padding: 0;
+}
+
+.incident-details-grid .incident-image-container {
+    padding: 0;
+}
+
+.incident-details-grid .incident-image {
+    height: 220px;
+    max-height: 220px;
+    object-fit: contain;
+    background: #f7faf8;
+}
+
+.incident-details-grid .incident-image-link {
+    display: block;
+}
+
+.incident-details-grid .incident-image-hint,
+.incident-details-grid .incident-image-error {
+    margin: 8px 0 0;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+@media (max-width: 950px) {
+    .incident-details-grid {
+        grid-template-columns: 1fr;
+    }
 }

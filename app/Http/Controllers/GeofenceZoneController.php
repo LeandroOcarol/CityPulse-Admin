@@ -399,21 +399,24 @@ class GeofenceZoneController extends Controller
     private function findZone(int $id): object
     {
         $zone = DB::table('geofence_zones')
-            ->where('zone_id', $id)
-            ->whereIn('zone_type', self::ZONE_TYPES)
+            ->leftJoin('tourist_spots as ts', 'ts.tourist_id', '=', 'geofence_zones.tourist_id')
+            ->where('geofence_zones.zone_id', $id)
+            ->whereIn('geofence_zones.zone_type', self::ZONE_TYPES)
             ->select(
-                'zone_id',
-                'tourist_id',
-                'zone_name',
-                'zone_type',
-                'radius_meters',
-                'alert_message'
+                'geofence_zones.zone_id',
+                'geofence_zones.tourist_id',
+                'geofence_zones.created_by',
+                'geofence_zones.zone_name',
+                'geofence_zones.zone_type',
+                'geofence_zones.radius_meters',
+                'geofence_zones.alert_message'
+            )
+            ->addSelect('ts.name as tourist_spot_name')
+            ->selectRaw(
+                'extensions.ST_Y(geofence_zones.center::extensions.geometry) AS latitude'
             )
             ->selectRaw(
-                'extensions.ST_Y(center::extensions.geometry) AS latitude'
-            )
-            ->selectRaw(
-                'extensions.ST_X(center::extensions.geometry) AS longitude'
+                'extensions.ST_X(geofence_zones.center::extensions.geometry) AS longitude'
             )
             ->first();
 
@@ -443,6 +446,29 @@ class GeofenceZoneController extends Controller
             'zone' => $zone,
             'touristSpots' => $this->touristSpots(),
             'zoneTypes' => self::ZONE_TYPES,
+        ]);
+    }
+
+    public function show(int $id)
+    {
+        if (!$this->adminId()) {
+            return redirect()->route('admin.login');
+        }
+
+        $zone = $this->findZone($id);
+        $hasIncidentReferences = DB::table('incidents')
+            ->where('zone_id', $id)
+            ->exists();
+        $canDelete = $zone->created_by !== null && !$hasIncidentReferences;
+
+        return view('admin.geofence-zones.show', [
+            'zone' => $zone,
+            'canDelete' => $canDelete,
+            'deleteReason' => $zone->created_by === null
+                ? 'Deletion unavailable for this original system-created zone.'
+                : ($hasIncidentReferences
+                    ? 'Deletion unavailable because incident reports reference this zone.'
+                    : null),
         ]);
     }
 
